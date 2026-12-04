@@ -56,6 +56,8 @@
 | RES-IT-04 | V1/V6 | RES-BE-05, RES-IT-03 | Первоначальная приёмка SSE. Текущий регрессионный сценарий проверяет WebSocket: коммит при handshake, две реплики, переподключение, монотонность клиента. RS-A11/12/19/21 | Выполнена |
 | RES-IT-05 | V3/V4/V5 | RES-BE-06, RES-IT-01, RES-INT-02 | Реальные PostgreSQL/broker: stale basis, no-op CAS/replay, смена outcome при равном score, чужой материал, senior appeal lineage, late completion и crash окна receipt. RS-A06–09/22/27/28; никакого двойного вклада/нового publishedAt при no-op | Выполнена |
 
+Критерий исправления P2 от 4 декабря 2026 года для RES-IT-04. После первого снимка PostgreSQL разрывает соединение `LISTEN` и запрещает повторный вход слушателя. Results публикует следующую версию через штатное соединение записи. Уже открытый WebSocket получает новые баллы на ближайшем проходе независимой сверки с интервалом 10 секунд. [Регрессионный сценарий](../../../tests/integration/Results.Persistence.Tests/SnapshotEventsTests.cs) · [Замечание](https://github.com/SlnkvDns/matigr/pull/1#discussion_r4794806325).
+
 ## End-to-end и порядок приёмки
 
 | ID | Сценарий | Зависимости | Проверяемый результат | Статус |

@@ -30,14 +30,9 @@ internal sealed class StandingsNotifications(IConfiguration configuration, Stand
                 await connection.OpenAsync(stoppingToken);
                 await using var command = new NpgsqlCommand("LISTEN matigr_standings", connection);
                 await command.ExecuteNonQueryAsync(stoppingToken);
-                await cache.ReconcileAsync(stoppingToken);
                 while (!stoppingToken.IsCancellationRequested)
                 {
-                    if (!await connection.WaitAsync(30_000, stoppingToken))
-                    {
-                        await cache.ReconcileAsync(stoppingToken);
-                        continue;
-                    }
+                    await connection.WaitAsync(stoppingToken);
                     // Coalesce a short burst per tournament without delaying a continuously busy stream indefinitely.
                     var started = Stopwatch.GetTimestamp();
                     var remaining = 50d;

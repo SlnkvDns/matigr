@@ -18,6 +18,7 @@ public static class ResultsInfrastructureRegistration
         services.AddScoped<ISnapshotVersions, SnapshotVersions>();
         services.AddSingleton<StandingsCache>();
         services.AddHostedService<StandingsNotifications>();
+        services.AddHostedService<StandingsReconciliation>();
         services.AddDbContext<ResultsDbContext>(options => options.UseNpgsql(
             configuration.GetConnectionString("Results")
                 ?? throw new InvalidOperationException("Results connection string is required.")));
