@@ -213,13 +213,17 @@ it('corrects the previous grade in place and keeps the current assignment', asyn
       check: { checkId: 'old', kind: 'Initial', taskId: 'task', teamId: 'team', outcome: 'Incorrect' },
       completedAt: '2026-10-23T04:00:00Z', reviewerId: 'subject-jury-a',
     }]);
-    if (url.endsWith('/reviews')) return jsonResponse([{
+    if (url.includes('/reviews?')) return jsonResponse([{
       checkId: 'old', publicationId: 'p', resultId: 'r', outcome: changes.length ? 'Correct' : 'Incorrect',
     }]);
     return jsonResponse([]);
   });
   fireEvent.click(screen.getByText('Предыдущая работа'));
   const paper = await screen.findByText('Решение участника');
+  const urls = fetcher.mock.calls.map(([url]) => url);
+  expect(urls.some(url => url.includes('&previous=true'))).toBe(true);
+  expect(urls.some(url => url.endsWith('/reviews?checkId=old'))).toBe(true);
+  expect(urls.some(url => url.endsWith('/review-corrections?resultId=r'))).toBe(true);
   fireEvent.click(screen.getByText('Исправить на «Правильно»'));
   expect(await screen.findByText('Исправить на «Неправильно»')).toBeEnabled();
   expect(paper).toBeVisible();
@@ -237,10 +241,10 @@ it('previews only unprotected rows and sends exact publication versions after co
       check: { checkId: 'c' + id, kind: 'Initial', taskId: 'task', teamId: 'team' + id, outcome: 'Correct' },
       completedAt: '2026-10-23T04:00:00Z', reviewerId: 'other-reviewer',
     })));
-    if (url.endsWith('/reviews')) return jsonResponse([1, 2, 3, 4].map(id => ({
+    if (url.includes('/reviews?')) return jsonResponse([1, 2, 3, 4].map(id => ({
       checkId: 'c' + id, publicationId: 'p' + id, resultId: 'r' + id, outcome: id === 3 ? 'Incorrect' : 'Correct',
     })));
-    if (url.endsWith('/review-corrections')) return jsonResponse(['r1']);
+    if (url.includes('/review-corrections?')) return jsonResponse(['r1']);
     return jsonResponse({});
   });
   fireEvent.click(screen.getByText('История проверок'));
@@ -283,4 +287,37 @@ it('requires explicit presence confirmation after five idle minutes without a vi
   fireEvent.click(screen.getByText('Я здесь, продолжить'));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(events).toEqual(['status', 'confirm']);
+});
+
+it('loads the next history page on demand and refreshes just the corrected check', async () => {
+  const { fetcher } = await setup();
+  const reads: string[] = [];
+  let corrected = false;
+  fetcher.mockImplementation(async (url, init) => {
+    if (init.method === 'POST') { corrected = true; return jsonResponse({ changed: 1 }); }
+    reads.push(url);
+    const params = new URL(url, 'http://localhost').searchParams;
+    if (url.includes('/history?')) {
+      const ids = params.has('before') ? ['last'] : Array.from({ length: 50 }, (_, i) => String(i));
+      return jsonResponse(ids.map(id => ({
+        check: { checkId: id, kind: 'Initial', taskId: 'task', teamId: 'team-' + id, outcome: 'Correct' },
+        completedAt: '2026-10-23T04:00:00Z', reviewerId: 'jury',
+      })));
+    }
+    if (url.includes('/reviews?')) return jsonResponse(params.getAll('checkId').map(id => ({
+      checkId: id, publicationId: 'p' + id, resultId: 'r' + id,
+      outcome: corrected && id === 'last' ? 'Incorrect' : 'Correct',
+    })));
+    return jsonResponse([]);
+  });
+  fireEvent.click(screen.getByText('История проверок'));
+  fireEvent.click(await screen.findByText('Загрузить ещё работы'));
+  await screen.findByText('task · team-last');
+  expect(reads.some(url => url.endsWith('&before=49'))).toBe(true);
+  expect(reads.some(url => url.endsWith('/reviews?checkId=last'))).toBe(true);
+  reads.length = 0;
+  fireEvent.click(screen.getAllByText('Исправить на «Неправильно»').at(-1)!);
+  await screen.findByText('Исправить на «Правильно»');
+  expect(screen.getByText('task · team-0')).toBeVisible();
+  expect(reads.map(url => url.split('/').at(-1))).toEqual(['reviews?checkId=last', 'review-corrections?resultId=rlast']);
 });

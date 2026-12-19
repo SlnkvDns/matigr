@@ -41,6 +41,55 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "previous",
+            "in": "query",
+            "required": false,
+            "description": "Return only the latest completed check by the caller.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "taskId",
+            "in": "query",
+            "required": false,
+            "description": "Filter by task.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "teamId",
+            "in": "query",
+            "required": false,
+            "description": "Filter by team.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "reviewerId",
+            "in": "query",
+            "required": false,
+            "description": "Filter by original reviewer.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "Continue after this check in descending completion order. Up to 50 entries per page.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {

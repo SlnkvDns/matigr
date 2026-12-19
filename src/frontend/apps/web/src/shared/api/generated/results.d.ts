@@ -289,7 +289,9 @@ export type $defs = Record<string, never>;
 export interface operations {
     getReviewVersions: {
         parameters: {
-            query?: never;
+            query: {
+                checkId: string[];
+            };
             header?: never;
             path: {
                 tournamentId: string;

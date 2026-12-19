@@ -451,6 +451,16 @@ export interface operations {
         parameters: {
             query: {
                 tournamentId: string;
+                /** @description Return only the latest completed check by the caller. */
+                previous?: boolean;
+                /** @description Filter by task. */
+                taskId?: string;
+                /** @description Filter by team. */
+                teamId?: string;
+                /** @description Filter by original reviewer. */
+                reviewerId?: string;
+                /** @description Continue after this check in descending completion order. Up to 50 entries per page. */
+                before?: string;
             };
             header?: never;
             path?: never;

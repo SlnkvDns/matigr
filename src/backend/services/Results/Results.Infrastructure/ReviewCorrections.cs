@@ -15,15 +15,21 @@ public sealed class ReviewCorrections(ResultsDbContext db)
     private static ResultPublication Read(string json) =>
         JsonSerializer.Deserialize<ResultPublication>(json, ApplyEvaluation.Json)!;
 
-    public async Task<ReviewVersion[]> VersionsAsync(Guid tournament, CancellationToken ct)
+    public async Task<ReviewVersion[]> VersionsAsync(Guid tournament, Guid[] checks, CancellationToken ct)
     {
-        var versions = await (from p in db.Publications.AsNoTracking()
-            join r in db.Results on p.ResultId equals r.ResultId
-            where r.TournamentId == tournament orderby p.ResultVersion descending
-            select p.Snapshot).ToListAsync(ct);
+        if (checks.Length is < 1 or > 50) throw new ResultReadException(400, "InvalidRequest");
+        var ids = checks.Select(x => x.ToString("D")).ToArray();
+        var versions = await db.Database.SqlQuery<string>($"""
+            SELECT p.snapshot::text AS "Value" FROM result_publications p
+            JOIN team_task_results r USING (result_id)
+            WHERE r.tournament_id={tournament} AND (p.snapshot->'source'->>'checkId')=ANY({ids})
+            ORDER BY p.result_version DESC
+            """).ToListAsync(ct);
         return versions.Select(Read).Select(p => new ReviewVersion(p.ResultId, p.PublicationId, p.Source.CheckId,
             p.Source.Outcome.ToString(), p.CorrectedBy, p.PublishedAt, p.CorrectionId)).ToArray();
     }
+
+    private sealed record AppliedItem(Guid ResultId, Guid PublicationId, Guid Actor, string Snapshot);
 
     public async Task<int> CorrectAsync(RevisionBatch batch, CancellationToken ct)
     {
@@ -32,21 +38,29 @@ public sealed class ReviewCorrections(ResultsDbContext db)
             || batch.Items.DistinctBy(x => x.ResultId).Count() != batch.Items.Length)
             throw new ResultReadException(400, "InvalidRequest");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var mutex = $"review-corrections/{batch.TournamentId:D}";
+        var mutex = $"review-corrections/{batch.TournamentId:D}/{batch.OperationId:D}";
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({mutex},0))", ct);
-        var versions = await VersionsAsync(batch.TournamentId, ct);
-        var previous = versions.Where(x => x.CorrectionId == batch.OperationId).ToArray();
-        if (previous.Length > 0)
+        var operation = batch.OperationId.ToString("D");
+        var previous = await db.Database.SqlQuery<AppliedItem>($"""
+            SELECT p.result_id AS "ResultId", base.publication_id AS "PublicationId",
+                   (p.snapshot->>'correctedBy')::uuid AS "Actor", p.snapshot::text AS "Snapshot"
+            FROM result_publications p
+            JOIN team_task_results r USING (result_id)
+            JOIN result_publications base ON base.result_id=p.result_id AND base.result_version=p.result_version-1
+            WHERE r.tournament_id={batch.TournamentId} AND p.snapshot->>'correctionId'={operation}
+            """).ToDictionaryAsync(p => p.ResultId, ct);
+        if (previous.Count > 0)
         {
-            if (previous.Length != batch.Items.Length || !batch.Items.All(i => previous.Any(p =>
-                p.CorrectedBy == batch.ActorId && p.ResultId == i.ResultId && p.Outcome == i.Outcome &&
-                versions.Where(v => v.ResultId == i.ResultId).SkipWhile(v => v != p).Skip(1).FirstOrDefault()?.PublicationId == i.PublicationId)))
+            if (previous.Count != batch.Items.Length || !batch.Items.All(i => previous.TryGetValue(i.ResultId, out var p)
+                && p.Actor == batch.ActorId && p.PublicationId == i.PublicationId && Read(p.Snapshot).Source.Outcome.ToString() == i.Outcome))
                 throw new ResultReadException(409, "IdempotencyConflict");
-            return previous.Length;
+            return previous.Count;
         }
         var ids = batch.Items.Select(i => i.ResultId).ToArray();
-        var rows = await db.Results.Where(r => r.TournamentId == batch.TournamentId && ids.Contains(r.ResultId))
-            .ToDictionaryAsync(r => r.ResultId, ct);
+        var rows = await db.Results.FromSqlInterpolated($"""
+            SELECT * FROM team_task_results WHERE tournament_id={batch.TournamentId} AND result_id=ANY({ids})
+            ORDER BY result_id FOR UPDATE
+            """).ToDictionaryAsync(r => r.ResultId, ct);
         var now = DateTimeOffset.UtcNow;
         foreach (var item in batch.Items)
         {

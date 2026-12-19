@@ -45,10 +45,45 @@ function Archive({ row }: { row: Row }) {
   </div>;
 }
 
+const pageSize = 50;
+async function loadGrades(session: ReturnType<typeof useSession>['session'], tournament: string,
+  entries: Entry[], signal: AbortSignal): Promise<Row[]> {
+  if (!entries.length) return [];
+  const ws = session.workspace();
+  const base = '/tournaments/' + tournament;
+  const checks = new URLSearchParams();
+  for (const entry of entries) checks.append('checkId', entry.check.checkId);
+  const versions = await ws.client('/api/v1/results').get<Version[]>(base + '/reviews?' + checks, { signal });
+  if (!versions.data) throw new Error();
+  const byCheck = new Map<string, Version[]>();
+  for (const v of versions.data) {
+    const list = byCheck.get(v.checkId) ?? [];
+    list.push(v);
+    byCheck.set(v.checkId, list);
+  }
+  const ids = new URLSearchParams();
+  for (const list of byCheck.values()) ids.append('resultId', list[0]!.resultId);
+  const blocked = new Set<string>();
+  if (ids.size) {
+    const locks = await ws.client('/api/v1/appeals').get<string[]>(base + '/review-corrections?' + ids, { signal });
+    if (!locks.data) throw new Error();
+    locks.data.forEach(id => blocked.add(id));
+  }
+  return entries.map(entry => {
+    const reviews = byCheck.get(entry.check.checkId) ?? [];
+    return { ...entry, versions: reviews, blocked: entry.check.kind === 'Appeal' || blocked.has(reviews[0]?.resultId ?? ''),
+      outcome: reviews[0]?.outcome ?? entry.check.outcome! };
+  });
+}
+
 export function ReviewHistory({ tournament, standings, previous }: {
   tournament: string; standings?: Standings | undefined; previous: boolean;
 }) {
-  const { session, snapshot } = useSession();
+  const { session } = useSession();
+  const [before, setBefore] = useState('');
+  const [changed, setChanged] = useState<Entry[]>();
+  const [more, setMore] = useState(false);
+  const [authors, setAuthors] = useState<string[]>([]);
   const [rows, setRows] = useState<Row[]>();
   const [task, setTask] = useState('');
   const [team, setTeam] = useState('');
@@ -65,47 +100,72 @@ export function ReviewHistory({ tournament, standings, previous }: {
   const gate = '/tournaments/' + tournament + '/review-corrections';
   useEffect(() => {
     const abort = new AbortController();
-    const options = { signal: abort.signal };
-    const ws = session.workspace();
-    let timer: number;
+    const params = new URLSearchParams({ tournamentId: tournament });
+    if (previous) params.set('previous', 'true');
+    if (task) params.set('taskId', task);
+    if (team) params.set('teamId', team);
+    if (reviewer) params.set('reviewerId', reviewer);
+    if (before) params.set('before', before);
     async function read() {
+      setRefreshing(true);
       try {
-        const [history, results, locks] = await Promise.all([
-          ws.client('/api/v1/checking').get<Entry[]>('/history?tournamentId=' + tournament, options),
-          ws.client('/api/v1/results').get<Version[]>('/tournaments/' + tournament + '/reviews', options),
-          ws.client('/api/v1/appeals').get<string[]>(gate, options),
-        ]);
-        if (!history.data || !results.data || !locks.data) throw new Error();
-        const blocked = new Set(locks.data);
-        const versions = new Map<string, Version[]>();
-        for (const v of results.data) {
-          const list = versions.get(v.checkId) ?? [];
-          list.push(v); versions.set(v.checkId, list);
-        }
-        const entries = history.data.map(entry => {
-          const reviews = versions.get(entry.check.checkId) ?? [];
-          return { ...entry, versions: reviews, blocked: entry.check.kind === 'Appeal' || blocked.has(reviews[0]?.resultId ?? ''),
-            outcome: reviews[0]?.outcome ?? entry.check.outcome! };
-        });
+        const history = await session.workspace().client('/api/v1/checking')
+          .get<Entry[]>('/history?' + params, { signal: abort.signal });
         if (abort.signal.aborted) return;
-        setRows(entries);
-        setRefreshing(false);
-        if (entries.some(r => !r.blocked && !r.versions.length)) timer = window.setTimeout(read, 2000);
+        if (!history.data) throw new Error();
+        const page = await loadGrades(session, tournament, history.data, abort.signal);
+        if (abort.signal.aborted) return;
+        setAuthors(old => [...new Set([...old, ...page.map(row => row.reviewerId)])]);
+        setRows(old => before ? [...(old ?? []), ...page] : page);
+        setMore(!previous && page.length === pageSize);
       } catch {
         if (!abort.signal.aborted) {
           setLoadFailed(true);
           setMessage('Не удалось загрузить историю. Обновите список.');
         }
-      }
+      } finally { if (!abort.signal.aborted) setRefreshing(false); }
     }
     void read();
+    return () => abort.abort();
+  }, [session, tournament, previous, task, team, reviewer, before, reload]);
+
+  // Keep the loaded pages and open sheet. Re-read only the modified or unpublished
+  // checks, in bounded batches. Never cancel a slow read to start the next poll.
+  useEffect(() => {
+    const targets = changed ?? rows?.filter(r => !r.blocked && !r.versions.length);
+    if (!targets?.length || refreshing || busy || loadFailed || preview || retry) return;
+    const abort = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const byId = new Map<string, Row>();
+        for (let i = 0; i < targets.length; i += pageSize) {
+          const updates = await loadGrades(session, tournament, targets.slice(i, i + pageSize), abort.signal);
+          if (abort.signal.aborted) return;
+          for (const row of updates) byId.set(row.check.checkId, row);
+        }
+        setRows(old => old?.map(r => byId.get(r.check.checkId) ?? r));
+        setChanged(undefined);
+      } catch {
+        if (!abort.signal.aborted) {
+          setLoadFailed(true);
+          setChanged(undefined);
+          setMessage('Не удалось обновить оценки. Обновите историю.');
+        }
+      }
+    }, changed ? 0 : 2000);
     return () => { abort.abort(); clearTimeout(timer); };
-  }, [session, tournament, gate, reload]);
+  }, [session, tournament, rows, changed, refreshing, busy, loadFailed, preview, retry]);
   const name = (row: Row) => (standings?.tasks.find(t => t.taskId === row.check.taskId)?.name ?? row.check.taskId)
     + ' · ' + (standings?.teams.find(t => t.teamId === row.check.teamId)?.name ?? row.check.teamId);
-  const shown = previous ? rows?.filter(r => r.reviewerId === snapshot.profile?.subjectId).slice(0, 1)
-    : rows?.filter(r => (!task || task === r.check.taskId) && (!team || team === r.check.teamId)
-      && (!reviewer || reviewer === r.reviewerId) && (!grade || grade === r.outcome));
+  const shown = rows?.filter(r => !grade || grade === r.outcome);
+  function filter(set: (value: string) => void, value: string) {
+    set(value);
+    setRows(undefined);
+    setBefore('');
+    setExpanded('');
+    setMore(false);
+    setMessage('');
+  }
   const eligible = shown?.filter(r => !r.blocked && r.versions.length) ?? [];
   function planBatch(selected: Row[], outcome?: Outcome) {
     const changes = selected.filter(row => row.outcome !== outcome).map(row => ({
@@ -119,6 +179,7 @@ export function ReviewHistory({ tournament, standings, previous }: {
     setPreview(undefined);
     setLoadFailed(false);
     setRefreshing(true);
+    setBefore('');
     setReload(x => x + 1);
   }
   async function save(edit: Edit) {
@@ -134,10 +195,12 @@ export function ReviewHistory({ tournament, standings, previous }: {
       setMessage(edit.changes.length === 1
         ? name(first.row) + ' · Оценка изменена на «' + label(first.outcome) + '».'
         : 'Исправлено оценок: ' + edit.changes.length + '. Таблица обновлена.');
-      refresh();
+      setPreview(undefined);
+      setChanged(edit.changes.map(c => c.row));
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
-        refresh();
+        setPreview(undefined);
+        setChanged(edit.changes.map(c => c.row));
         setMessage('Появилась апелляция или изменилась оценка. Проверьте обновлённый список.');
       } else {
         setRetry(edit);
@@ -145,7 +208,7 @@ export function ReviewHistory({ tournament, standings, previous }: {
       }
     } finally { setBusy(false); }
   }
-  const locked = loadFailed || busy || refreshing || !!retry;
+  const locked = !!changed || loadFailed || busy || refreshing || !!retry;
 
   return <section className="review-history" aria-label={previous ? 'Предыдущая работа' : 'История проверок'}>
     {message && <p className="review-status" role="status">{message}</p>}
@@ -153,19 +216,20 @@ export function ReviewHistory({ tournament, standings, previous }: {
     {(retry || loadFailed) && <button onClick={() => { setMessage(''); refresh(); }}>Обновить историю</button>}
     <fieldset disabled={locked || !!preview}>
       {!previous && <div className="checking-controls">
-        <label>Задача<select value={task} onChange={e => setTask(e.target.value)}><option value="">Все задачи</option>
+        <label>Задача<select value={task} onChange={e => filter(setTask, e.target.value)}><option value="">Все задачи</option>
           {standings?.tasks.map(t => <option key={t.taskId} value={t.taskId}>{t.name}</option>)}</select></label>
-        <label>Команда<select value={team} onChange={e => setTeam(e.target.value)}><option value="">Все команды</option>
+        <label>Команда<select value={team} onChange={e => filter(setTeam, e.target.value)}><option value="">Все команды</option>
           {standings?.teams.map(t => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}</select></label>
-        <label>Проверяющий<select value={reviewer} onChange={e => setReviewer(e.target.value)}><option value="">Все жюри</option>
-          {[...new Set(rows?.map(r => r.reviewerId))].map(id => <option key={id} value={id}>{author(id)}</option>)}</select></label>
+        <label>Проверяющий<select value={reviewer} onChange={e => filter(setReviewer, e.target.value)}><option value="">Все жюри</option>
+          {authors.map(id => <option key={id} value={id}>{author(id)}</option>)}</select></label>
         <label>Оценка<select value={grade} onChange={e => setGrade(e.target.value)}><option value="">Все оценки</option>
           <option value="Correct">Правильно</option><option value="Incorrect">Неправильно</option></select></label>
         {!loadFailed && !retry && <button onClick={() => { setMessage(''); refresh(); }}>Обновить историю</button>}
       </div>}
     </fieldset>
     {!shown && !message && <p>Загрузка…</p>}
-    {shown?.length === 0 && <p>{previous ? 'У вас пока нет завершённых проверок.' : 'Проверок не найдено.'}</p>}
+    {more && <p>Показаны загруженные работы ({rows?.length}). Фильтр оценки и массовые правки действуют на этот список.</p>}
+    {shown?.length === 0 && <p>{previous ? 'У вас пока нет завершённых проверок.' : more ? 'Среди загруженных работ совпадений нет.' : 'Проверок не найдено.'}</p>}
     {!previous && !!shown?.length && <div className="review-batch">
       {preview ? <div>
         <strong>Работы для исправления ({preview.changes.length})</strong>
@@ -202,5 +266,8 @@ export function ReviewHistory({ tournament, standings, previous }: {
         </div></div>
       {(previous || expanded === row.check.checkId) && <Archive row={row}/>}
     </article>)}
+    {more && rows?.length && <button disabled={locked || !!preview} onClick={() => setBefore(rows.at(-1)!.check.checkId)}>
+      {refreshing ? 'Загрузка…' : 'Загрузить ещё работы'}
+    </button>}
   </section>;
 }
