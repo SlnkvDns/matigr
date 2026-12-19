@@ -76,8 +76,8 @@ async function loadGrades(session: ReturnType<typeof useSession>['session'], tou
   });
 }
 
-export function ReviewHistory({ tournament, standings, previous }: {
-  tournament: string; standings?: Standings | undefined; previous: boolean;
+export function ReviewHistory({ tournament, standings, previous, onReturn }: {
+  tournament: string; standings?: Standings | undefined; previous: boolean; onReturn: (message?: string) => void;
 }) {
   const { session } = useSession();
   const [before, setBefore] = useState('');
@@ -193,6 +193,10 @@ export function ReviewHistory({ tournament, standings, previous }: {
         resultId: row.versions[0]!.resultId, publicationId: row.versions[0]!.publicationId, outcome,
       })), { idempotencyKey: edit.key });
       const first = edit.changes[0]!;
+      if (previous) {
+        onReturn(name(first.row) + ' · Оценка исправлена на «' + label(first.outcome) + '».');
+        return;
+      }
       setMessage(edit.changes.length === 1
         ? name(first.row) + ' · Оценка изменена на «' + label(first.outcome) + '».'
         : 'Исправлено оценок: ' + edit.changes.length + '. Таблица обновлена.');
@@ -212,6 +216,10 @@ export function ReviewHistory({ tournament, standings, previous }: {
   const locked = !!changed || loadFailed || busy || refreshing || !!retry;
 
   return <section className="review-history" aria-label={previous ? 'Предыдущая работа' : 'История проверок'}>
+    {previous && <div className="review-line previous-heading">
+      <h2>Предыдущая работа</h2>
+      <button disabled={busy} onClick={() => onReturn()}>К текущей работе →</button>
+    </div>}
     {message && <p className="review-status" role="status">{message}</p>}
     {retry && <button onClick={() => void save(retry)}>Повторить сохранение</button>}
     {(retry || loadFailed) && <button onClick={() => { setMessage(''); refresh(); }}>Обновить историю</button>}
@@ -264,7 +272,7 @@ export function ReviewHistory({ tournament, standings, previous }: {
           {!previous && <button aria-expanded={expanded === row.check.checkId} onClick={() => setExpanded(expanded === row.check.checkId ? '' : row.check.checkId)}>
             {expanded === row.check.checkId ? 'Свернуть' : 'Показать бланк'}</button>}
           {row.blocked ? <strong>Подана апелляция · правки закрыты</strong> : row.versions.length === 0 ? 'Публикация…' :
-            <button disabled={locked || !!preview} onClick={() => void save({
+            <button className={previous ? 'review-primary' : undefined} disabled={locked || !!preview} onClick={() => void save({
               key: crypto.randomUUID(), changes: [{ row, outcome: row.outcome === 'Correct' ? 'Incorrect' : 'Correct' }],
             })}>Исправить на «{label(row.outcome === 'Correct' ? 'Incorrect' : 'Correct')}»</button>}
         </div></div>

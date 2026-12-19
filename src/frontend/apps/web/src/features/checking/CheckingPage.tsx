@@ -125,6 +125,12 @@ export function CheckingPage() {
       body: { assignmentId: current.assignmentId, capability: current.capability, ...(outcome ? { outcome } : {}) },
       key: crypto.randomUUID(), etag });
   }
+  const previousButton = <button className="previous-work" disabled={commanding || !!pending}
+    onClick={() => setMode('previous')}>
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 4 3 10l6 6M3 10h11a7 7 0 0 1 7 7v2"/></svg>
+    Предыдущая работа
+  </button>;
   return <Page title="Проверка решений" description="Рабочее место жюри для проверки решений команд.">
     {!permitted ? <p>Для проверки войдите как член жюри.</p> : <div className="checking-work">
       {current?.startedAt && <Presence id={current.assignmentId} key={current.assignmentId} expired={() => {
@@ -132,11 +138,15 @@ export function CheckingPage() {
         setNotice('Назначение завершено. Обновляем очередь.');
         window.setTimeout(() => { if (active.current) void load(); }, 2300);
       }}/>}
-      <nav className="review-tabs" aria-label="Режим проверки">
-        {(['work','previous','history'] as const).map((value, i) => <button key={value} disabled={commanding || !!pending}
-          aria-pressed={mode === value} onClick={() => setMode(value)}>{['Текущая работа', 'Предыдущая работа', 'История проверок'][i]}</button>)}
-      </nav>
-      {mode !== 'work' ? <ReviewHistory key={mode} tournament={tournament} standings={standings} previous={mode === 'previous'}/> : <>
+      {mode !== 'previous' && <nav className="review-tabs" aria-label="Режим проверки">
+        {(['work','history'] as const).map((value, i) => <button key={value} disabled={commanding || !!pending}
+          aria-pressed={mode === value} onClick={() => setMode(value)}>{['Текущая работа', 'История проверок'][i]}</button>)}
+      </nav>}
+      {mode !== 'work' ? <ReviewHistory key={mode} tournament={tournament} standings={standings} previous={mode === 'previous'}
+        onReturn={message => {
+          if (message) setNotice(message);
+          setMode('work');
+        }}/> : <>
       <div className="checking-controls">
         {profile!.tournamentIds.length > 1 && <label>Турнир <select value={tournament} disabled={busy || !!pending} onChange={e => setTournament(e.target.value)}>
           {profile!.tournamentIds.map(id => <option key={id} value={id}>{id}</option>)}
@@ -178,9 +188,12 @@ export function CheckingPage() {
               <button className="checking-verdict yes" disabled={busy || !!pending} onClick={() => verdict('Correct')}>Правильно</button>
               <button className="checking-verdict no" disabled={busy || !!pending} onClick={() => verdict('Incorrect')}>Неправильно</button>
             </>}
-            {current.check.state === 'Assigned' && <button className="checking-transfer" disabled={busy || !!pending || !loaded} onClick={() => verdict()}>Передать старшему</button>}
+            <div className="review-shortcuts">
+              {previousButton}
+              {current.check.state === 'Assigned' && <button className="checking-transfer" disabled={busy || !!pending || !loaded} onClick={() => verdict()}>Передать старшему</button>}
+            </div>
           </div>
-        </> : <p>{loaded ? 'У вас нет незавершённой проверки.' : 'Назначение уточняется.'}</p>}
+        </> : <div className="review-line"><p>{loaded ? 'У вас нет незавершённой проверки.' : 'Назначение уточняется.'}</p>{previousButton}</div>}
       </section>
       <section aria-label="Очередь проверок"><div className="review-line"><h2>Доступные проверки</h2>
         <button className="review-primary" disabled={busy || !!current || !!pending || !loaded} onClick={() => void command({ path: '/me/assignments/next',

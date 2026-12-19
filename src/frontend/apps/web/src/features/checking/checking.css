@@ -125,3 +125,32 @@
 .checking-work>p[role=status] { margin:0; color:#596174; font-size:14px }
 .checking-work .review-primary:hover:enabled { color:white; background:#3935bd }
 .checking-work .checking-actions .yes:hover:enabled { color:white }
+.review-shortcuts {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:4px 12px;
+  width:100%;
+}
+.checking-work .previous-work {
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  background:#f6f7fb;
+  color:#4945cf;
+  min-height:42px;
+}
+.checking-work .previous-work:hover:enabled { background:#eef0fd }
+.previous-heading { margin-bottom:16px }
+.previous-heading + fieldset { display:none }
+.previous-heading ~ article > .review-line { gap:16px }
+@media(min-width:950px) {
+  .previous-heading ~ article {
+    display:grid;
+    grid-template-columns:1.55fr 1fr;
+    align-items:start;
+    gap:24px;
+  }
+  .previous-heading ~ article > .checking-solution { grid-column:1; grid-row:1; margin:0; padding:0; border:0 }
+  .previous-heading ~ article > .review-line { grid-column:2; flex-direction:column; align-items:start }
+}

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { SessionProvider, PrivateSessionBoundary, useSession } from '../../shared/auth/SessionContext';
 import { credential, deferred, jsonResponse } from '../../shared/auth/test-support';
@@ -218,18 +218,25 @@ it('corrects the previous grade in place and keeps the current assignment', asyn
     }]);
     return jsonResponse([]);
   });
-  fireEvent.click(screen.getByText('Предыдущая работа'));
+  const controls = screen.getByRole('button', { name: 'Правильно' }).parentElement!;
+  const back = within(controls).getByRole('button', { name: 'Предыдущая работа' });
+  fireEvent.click(back);
   const paper = await screen.findByText('Решение участника');
   const urls = fetcher.mock.calls.map(([url]) => url);
   expect(urls.some(url => url.includes('&previous=true'))).toBe(true);
   expect(urls.some(url => url.endsWith('/reviews?checkId=old'))).toBe(true);
   expect(urls.some(url => url.endsWith('/review-corrections?resultId=r'))).toBe(true);
   fireEvent.click(screen.getByText('Исправить на «Правильно»'));
-  expect(await screen.findByText('Исправить на «Неправильно»')).toBeEnabled();
-  expect(paper).toBeVisible();
+  expect(await screen.findByText(/Оценка исправлена на «Правильно»/)).toBeVisible();
+  expect(paper).not.toBeInTheDocument();
   expect(changes).toEqual([[{ resultId: 'r', publicationId: 'p', outcome: 'Correct' }]]);
-  fireEvent.click(screen.getByText('Текущая работа'));
   expect(screen.getByText('Назначена вам')).toBeVisible();
+  expect(screen.getByText('<script>escaped</script>')).toBeVisible();
+  fireEvent.click(screen.getByText('Предыдущая работа'));
+  expect(await screen.findByText('Исправить на «Неправильно»')).toBeEnabled();
+  fireEvent.click(screen.getByText('К текущей работе →'));
+  expect(screen.getByText('Назначена вам')).toBeVisible();
+  expect(changes).toHaveLength(1);
 });
 
 it('previews only unprotected rows and sends exact publication versions after confirmation', async () => {
