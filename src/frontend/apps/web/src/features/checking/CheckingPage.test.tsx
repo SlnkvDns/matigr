@@ -53,6 +53,12 @@ it.each([
   expect(screen.getByRole('heading', { name: 'Учебный пример решения' })).toBeVisible();
   expect(screen.getByLabelText('Материал решения')).toHaveTextContent(example);
   expect(screen.getByLabelText('Материал решения')).not.toHaveTextContent('Команда: Альфа');
+  const photo = screen.getByRole('img', { name: 'Бланк ответа команды' });
+  expect(photo.getAttribute('src')).toContain(`/sheets/alpha-${number}.jpg`);
+  fireEvent.click(screen.getByText('Скрыть условие'));
+  expect(screen.queryByText(statement)).toBeNull();
+  expect(screen.getByText('Правильный ответ').parentElement).toHaveTextContent(number === 1 ? '32 и 67' : 'Большее число кратно меньшему');
+  expect(photo).toBeVisible();
   expect(fetcher.mock.calls.some(([url, init]) =>
     url.endsWith('/checks/check/material') && new Headers(init.headers).has('Authorization'))).toBe(true);
 });

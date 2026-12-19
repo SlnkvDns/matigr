@@ -62,7 +62,16 @@
 .checking-auto input { width: 18px; height: 18px; accent-color: #216346; }
 .checking-work .sheet-preview { padding: 0; display: block; width: 100%; max-width: 760px; margin: .75rem auto;
   border: 1px solid #d5d6cd; cursor: zoom-in; box-shadow: 0 3px 8px #2c442015; border-radius: 3px; overflow: hidden; }
-.answer-sheet { display: block; width: 100%; }
+.answer-sheet { display: block; width: 100%; height: auto; }
+.checking-answer {
+  background: #eaf3ed;
+  color: #18472e;
+  padding: .65rem 1rem;
+  border-radius: 8px;
+  line-height: 1.45;
+  margin: .55rem 0;
+}
+.checking-answer strong { margin-right: .55rem; }
 .checking-solution summary { font-size: .9rem; color: #476254; cursor: pointer; }
 .checking-work dialog { border: 0; border-radius: 16px; padding: 1.4rem; max-width: min(440px, 94vw); color: #25392c; }
 .checking-work dialog::backdrop { background: #14251f99; }

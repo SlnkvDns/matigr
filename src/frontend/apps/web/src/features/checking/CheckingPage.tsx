@@ -163,6 +163,7 @@ export function CheckingPage() {
             <h3>Учебное условие</h3>
             <p>{task.statement}</p>
           </div>}
+          {task && <p className="checking-answer"><strong>Правильный ответ</strong> {task.answer}</p>}
           {loaded && <div className="checking-solution">
             <h3>{example ? 'Учебный пример решения' : 'Решение команды'}</h3>
             {material === undefined && <p role="status">Загружаем решение…</p>}

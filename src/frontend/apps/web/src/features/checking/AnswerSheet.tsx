@@ -1,10 +1,10 @@
-import { useId, useRef } from 'react';
+import { useRef, useState } from 'react';
 import { demoTask, isDemoMaterialPlaceholder } from './demoTasks';
 
 type Paper = { tournamentId: string; taskId: string; teamId: string };
 
 export function AnswerSheet({ paper, text }: { paper: Paper; text: string }) {
-  const pattern = useId();
+  const [unavailable, setUnavailable] = useState<string>();
   const dialog = useRef<HTMLDialogElement>(null);
   const task = import.meta.env.DEV && isDemoMaterialPlaceholder(text) && demoTask(paper.tournamentId, paper.taskId);
   if (!task) return <pre aria-label="Материал решения">{text}</pre>;
@@ -19,28 +19,19 @@ export function AnswerSheet({ paper, text }: { paper: Paper; text: string }) {
     ['Разобьём числа на цепочки m, 2m, 4m, …', 'Начала цепочек — нечётные числа от 1 до 19.', 'Цепочек 10, поэтому два числа из 11 в одной.', 'Большее кратно меньшему. Что и требовалось.'],
     ['Среди 11 чисел есть два соседних.', 'Например, 5 и 6.', 'Одно из них чётное, значит делится на другое.'],
   ][team]!;
-  const sheet = (id: string) => <svg className="answer-sheet" role="img" aria-label="Бланк ответа команды" viewBox="0 0 760 278">
-    <defs><pattern id={id} width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#bfd3de" strokeWidth="1.1" />
-    </pattern></defs>
-    <rect width="760" height="278" fill="#fffdf7"/>
-    <g fill="#415662" fontSize="14" fontWeight="600" letterSpacing="1.3">
-      <text x="25" y="33">МАТИГР   /   БЛАНК РЕШЕНИЯ</text>
-      <text x="487" y="33">ЗАДАЧА  0{first ? 1 : 2}</text>
-      <text x="642" y="33">№ 0{team + 1}–0{first ? 1 : 2}</text>
-    </g>
-    <rect x="20" y="52" width="720" height="206" fill={`url(#${id})`} stroke="#9eb5bf"/>
-    <path d="M58 52V258" stroke="#de9992"/>
-    <g fill={['#213e88','#324492','#173578'][team]} fontFamily="'Bradley Hand', 'Segoe Print', 'Times New Roman', serif"
-      fontStyle="italic" fontSize="25" transform={`rotate(${team === 1 ? .35 : -.4} 380 139)`}>
-      {lines.map((line, i) => <text key={i} x={76 + (i % 2) * 5} y={96 + 45 * i}>{line}</text>)}
-    </g>
-  </svg>;
+  const file = ['alpha', 'beta', 'gamma'][team] + '-' + (first ? 1 : 2);
+  const src = new URL(`./sheets/${file}.jpg`, import.meta.url).href;
+  if (unavailable === src) return <div aria-label="Материал решения">
+    <p>Фото не загрузилось. Текст с бланка</p><pre>{lines.join('\n')}</pre>
+    <button onClick={() => setUnavailable(undefined)}>Загрузить фото ещё раз</button>
+  </div>;
+  const sheet = <img className="answer-sheet" src={src} width="1774" height="887"
+    alt="Бланк ответа команды" onError={() => setUnavailable(src)} />;
   return <div aria-label="Материал решения">
-    <button className="sheet-preview" aria-label="Увеличить бланк" onClick={() => dialog.current?.showModal()}>{sheet(pattern)}</button>
-    <details><summary>Текст с бланка</summary><pre>{lines.join('\n')}</pre></details>
+    <button className="sheet-preview" aria-label="Увеличить бланк" onClick={() => dialog.current?.showModal()}>{sheet}</button>
+    <details key={src}><summary>Текст с бланка</summary><pre>{lines.join('\n')}</pre></details>
     <dialog ref={dialog} className="sheet-dialog">
-      <button onClick={() => dialog.current?.close()}>Закрыть</button>{sheet(pattern + '-full')}
+      <button onClick={() => dialog.current?.close()}>Закрыть</button>{sheet}
     </dialog>
   </div>;
 }

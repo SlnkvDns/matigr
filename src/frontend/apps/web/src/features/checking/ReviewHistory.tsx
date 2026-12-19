@@ -3,6 +3,7 @@ import { useSession } from '../../shared/auth/SessionContext';
 import type { operations as Checking } from '../../shared/api/generated/checking';
 import type { operations as Results } from '../../shared/api/generated/results';
 import type { Standings } from '../results/standings';
+import { demoTask } from './demoTasks';
 import { AnswerSheet } from './AnswerSheet';
 import { ApiError } from '../../shared/api/http';
 
@@ -22,6 +23,7 @@ const author = (id: string) => reviewers[id] ?? id;
 
 function Archive({ row }: { row: Row }) {
   const { session } = useSession();
+  const task = import.meta.env.DEV && demoTask(row.check.tournamentId, row.check.taskId);
   const [text, setText] = useState<string>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -31,6 +33,7 @@ function Archive({ row }: { row: Row }) {
     return () => abort.abort();
   }, [session, row.check.checkId]);
   return <div className="checking-solution">
+    {task && <p className="checking-answer"><strong>Правильный ответ</strong> {task.answer}</p>}
     {failed ? <p role="alert">Бланк недоступен.</p> : text === undefined ? 'Загрузка…' : <AnswerSheet paper={row.check} text={text}/>}
     <p>Оценка при проверке · {author(row.reviewerId)} · {time(row.completedAt)} · {label(row.check.outcome!)}</p>
     {row.versions.filter(v => v.correctedBy).map(v => <p key={v.publicationId}>
