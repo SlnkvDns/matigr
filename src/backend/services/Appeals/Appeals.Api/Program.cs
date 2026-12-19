@@ -8,6 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddAppealsInfrastructure(builder.Configuration);
 builder.Services.AddAppealSubmissions();
 builder.Services.AddScoped<CorrectionGate>();
+builder.Services.AddHostedService<CorrectionRecovery>();
 var app = builder.Build();
 
 var migrateOnly = builder.Configuration.GetValue<bool>("Storage:MigrateOnly");

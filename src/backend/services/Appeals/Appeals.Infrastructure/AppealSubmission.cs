@@ -24,14 +24,18 @@ internal sealed class AppealSubmission(AppealsDbContext db, IResultsBasis result
         }
         // Successful receipt is authoritative even when Results is down or the window is now closed.
         if (await Replay() is { } previous) return previous;
+        var generation = await CorrectionGate.GenerationAsync(db, result, ct);
+        var basis = await results.GetAsync(result, expectedVersion, ct);
+        if (basis.TeamId != actor.TeamId || !actor.Has("Team", basis.TournamentId)) throw new AppealOperationException(403, "Forbidden");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var mutex = $"{actor.SubjectId:D}/{operation}/{storageKey}";
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({mutex},0))", ct);
         if (await Replay() is { } concurrent) return concurrent;
-        // A correction must not slip between reading the published version and claiming the appeal quota.
+        // A correction may start and finish while Results is responding. Recheck under
+        // the same short lock that protects reservation of a new correction.
         await CorrectionGate.LockAsync(db, result, ct);
-        var basis = await results.GetAsync(result, expectedVersion, ct);
-        if (basis.TeamId != actor.TeamId || !actor.Has("Team", basis.TournamentId)) throw new AppealOperationException(403, "Forbidden");
+        if (generation != await CorrectionGate.GenerationAsync(db, result, ct))
+            throw new AppealOperationException(409, "ResultVersionConflict");
         // Concurrent submissions share the window lock; closing the window still takes an exclusive lock.
         var window = (await db.SubmissionWindows.FromSqlInterpolated($"SELECT * FROM submission_windows WHERE tournament_id={basis.TournamentId} FOR SHARE").ToListAsync(ct)).SingleOrDefault()
             ?? throw new AppealOperationException(404, "TournamentNotFound");

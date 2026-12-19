@@ -360,7 +360,9 @@ export type $defs = Record<string, never>;
 export interface operations {
     getProtectedResults: {
         parameters: {
-            query?: never;
+            query: {
+                resultId: string[];
+            };
             header?: never;
             path: {
                 tournamentId: string;

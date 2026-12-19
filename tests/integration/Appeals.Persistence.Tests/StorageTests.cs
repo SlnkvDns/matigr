@@ -15,7 +15,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
     {
         if (new NpgsqlConnectionStringBuilder(Connection).Database != "appeals_storage_test") throw new InvalidOperationException("Unsafe test database.");
         await using var db = Open(); await db.Database.EnsureDeletedAsync(); await db.Database.MigrateAsync();
-        Assert.False(db.Database.HasPendingModelChanges()); Assert.Equal(2, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.False(db.Database.HasPendingModelChanges()); Assert.Equal(3, (await db.Database.GetAppliedMigrationsAsync()).Count());
         await db.GetService<IMigrator>().MigrateAsync("0"); Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
         await db.Database.MigrateAsync(); await db.Database.MigrateAsync();
     }
