@@ -134,7 +134,7 @@ export function JuryAppeals({ tournament, standings }: { tournament: string; sta
       </div>
       {loading && <p role="status" className="appeals-empty">Загрузка очереди…</p>}
       {!loading && queue?.length === 0 && <p className="appeals-empty">{selected ? 'Нет других апелляций, ожидающих перепроверки.' : 'Очередь пока пуста.'}</p>}
-      <ul className="appeals-list">{queue?.map(item => <li key={item.appealId}>
+      <ul key={page?.cursor} className="appeals-list">{queue?.map(item => <li key={item.appealId}>
         <div><strong className="appeals-item-name">{appealName(item, standings)}</strong>
           <time dateTime={item.submittedAt}>Подана {submittedAt.format(new Date(item.submittedAt))}</time></div>
         <button className="appeals-button" disabled={blocked} onClick={() => void claim(item)}>Взять на перепроверку</button>

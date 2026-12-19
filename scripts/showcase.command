@@ -18,6 +18,7 @@ if [[ -f .local/compose.yaml ]]; then files+=(-f .local/compose.yaml); fi
 demo_compose() {
   docker compose -p matigr-showcase "${files[@]}" -f infra/compose/showcase.yaml "$@"
 }
+node scripts/showcase-data.mjs
 demo_compose config -q
 for service in checking results appeals; do
   if ! docker image inspect "matigr-$service-api:v0" >/dev/null 2>&1; then

@@ -86,6 +86,7 @@ export function ReviewHistory({ tournament, standings, previous }: {
   const [authors, setAuthors] = useState<string[]>([]);
   const [rows, setRows] = useState<Row[]>();
   const [task, setTask] = useState('');
+  const [teamSearch, setTeamSearch] = useState('');
   const [team, setTeam] = useState('');
   const [reviewer, setReviewer] = useState('');
   const [grade, setGrade] = useState('');
@@ -218,8 +219,11 @@ export function ReviewHistory({ tournament, standings, previous }: {
       {!previous && <div className="checking-controls">
         <label>Задача<select value={task} onChange={e => filter(setTask, e.target.value)}><option value="">Все задачи</option>
           {standings?.tasks.map(t => <option key={t.taskId} value={t.taskId}>{t.name}</option>)}</select></label>
+        {standings && standings.teams.length > 20 && <input type="search" aria-label="Поиск по списку команд"
+          placeholder="Найти в списке команд" value={teamSearch} onChange={e => setTeamSearch(e.target.value)}/>}
         <label>Команда<select value={team} onChange={e => filter(setTeam, e.target.value)}><option value="">Все команды</option>
-          {standings?.teams.map(t => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}</select></label>
+          {standings?.teams.filter(t => t.teamId === team || t.name.toLowerCase().includes(teamSearch.trim().toLowerCase()))
+            .sort((a,b) => a.name.localeCompare(b.name, 'ru', { numeric: true })).map(t => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}</select></label>
         <label>Проверяющий<select value={reviewer} onChange={e => filter(setReviewer, e.target.value)}><option value="">Все жюри</option>
           {authors.map(id => <option key={id} value={id}>{author(id)}</option>)}</select></label>
         <label>Оценка<select value={grade} onChange={e => setGrade(e.target.value)}><option value="">Все оценки</option>

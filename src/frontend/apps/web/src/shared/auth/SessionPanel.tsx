@@ -23,10 +23,10 @@ export function SessionPanel() {
         event.preventDefault();
         if (selectedKey) void session.select(selectedKey);
       }}>
-        <label htmlFor="test-subject">Тестовый пользователь</label>
+        <label className="sr" htmlFor="test-subject">Тестовый пользователь</label>
         <div className="session-controls">
           <select id="test-subject" value={selectedKey} onChange={event => setSelectedKey(event.target.value)}>
-            <option value="">Выберите пользователя</option>
+            <option value="">Выбрать роль</option>
             {session.provider.choices.map(choice => <option key={choice.key} value={choice.key}>{choice.label}</option>)}
           </select>
           <button type="submit" disabled={!selectedKey}>Выбрать</button>
@@ -34,7 +34,7 @@ export function SessionPanel() {
         </div>
       </form>}
       {snapshot.notice && <p className="session-notice" role="status">
-        {snapshot.notice === 'expired' ? 'Сессия истекла. Выберите пользователя снова.' : 'Вход больше не действует. Выберите пользователя снова.'}
+        {snapshot.notice === 'expired' ? 'Сессия истекла. Выберите роль снова.' : 'Вход больше не действует. Выберите роль снова.'}
       </p>}
       {snapshot.error !== undefined && <ApiProblemNotice error={snapshot.error} />}
     </section>

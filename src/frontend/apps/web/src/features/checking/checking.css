@@ -9,16 +9,16 @@
 .checking-statement {
   margin: 1rem 0;
   padding: .9rem 1rem;
-  border-left: 3px solid #748f79;
+  border-left: 3px solid #596174;
   border-radius: 0 8px 8px 0;
-  background: #edf3ea;
+  background: #eef0fd;
 }
 .checking-statement h3 { margin: 0; font-size: 1rem; }
 .checking-statement p { margin: .4rem 0 0; max-width: 72ch; line-height: 1.55; }
 .checking-solution {
   margin: 1rem 0;
   padding: .95rem 1rem;
-  border: 1px solid #dce2d9;
+  border: 1px solid #e0e3ec;
   border-radius: 8px;
   background: #fff;
 }
@@ -32,60 +32,60 @@
   line-height: 1.55;
 }
 .checking-actions .checking-verdict {
-  border: 1px solid #aebfb0;
+  border: 1px solid #cdd2df;
   border-radius: 6px;
   background: #fff;
-  color: #214e39;
-  font: 600 .875rem/1.4 Inter, "Segoe UI", system-ui, sans-serif;
+  color: #4945cf;
+  font: 600 .875rem/1.4 Manrope, "Segoe UI", system-ui, sans-serif;
 }
-.checking-actions .checking-verdict:hover:enabled { background: #e9efe6; }
+.checking-actions .checking-verdict:hover:enabled { background: #eef0fd; }
 .checking-actions .checking-transfer {
   border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
-  color: #45554a;
+  color: #4945cf;
   font: inherit;
   font-size: .875rem;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.checking-actions .checking-transfer:hover:enabled { background: #e9efe6; }
+.checking-actions .checking-transfer:hover:enabled { background: #eef0fd; }
 
 .review-line, .review-tabs, .review-batch { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; justify-content: space-between; }
-.review-tabs { justify-content: flex-start; gap: .3rem; padding: .3rem; background: #eef1eb; border-radius: 12px; width: fit-content; }
-.checking-work .review-tabs button { background: transparent; border: 0; border-radius: 9px; font: inherit; color: #43544a; font-weight: 600; }
-.checking-work .review-tabs button[aria-pressed=true] { background: white; color: #194d36; box-shadow: 0 1px 5px #1638211f; }
+.review-tabs { justify-content: flex-start; gap: .3rem; padding: .3rem; background: #eef0fd; border-radius: 12px; width: fit-content; }
+.checking-work .review-tabs button { background: transparent; border: 0; border-radius: 9px; font: inherit; color: #4945cf; font-weight: 600; }
+.checking-work .review-tabs button[aria-pressed=true] { background: white; color: #4945cf; box-shadow: 0 1px 5px #1638211f; }
 .review-line h2, .review-line p { margin: 0; }
-.review-meta { color: #59665f; font-size: .88rem; margin-top: .35rem; }
-.review-meta button { color: #205a41; background: none; text-decoration: underline; border: 0; }
+.review-meta { color: #596174; font-size: .88rem; margin-top: .35rem; }
+.review-meta button { color: #4945cf; background: none; text-decoration: underline; border: 0; }
 .checking-auto { display: flex; align-items: center; gap: .45rem; }
-.checking-auto input { width: 18px; height: 18px; accent-color: #216346; }
+.checking-auto input { width: 18px; height: 18px; accent-color: #4945cf; }
 .checking-work .sheet-preview { padding: 0; display: block; width: 100%; max-width: 760px; margin: .75rem auto;
-  border: 1px solid #d5d6cd; cursor: zoom-in; box-shadow: 0 3px 8px #2c442015; border-radius: 3px; overflow: hidden; }
+  border: 1px solid #e0e3ec; cursor: zoom-in; box-shadow: 0 3px 8px #2c442015; border-radius: 3px; overflow: hidden; }
 .answer-sheet { display: block; width: 100%; height: auto; }
 .checking-answer {
-  background: #eaf3ed;
-  color: #18472e;
+  background: #eef0fd;
+  color: #4945cf;
   padding: .65rem 1rem;
   border-radius: 8px;
   line-height: 1.45;
   margin: .55rem 0;
 }
 .checking-answer strong { margin-right: .55rem; }
-.checking-solution summary { font-size: .9rem; color: #476254; cursor: pointer; }
-.checking-work dialog { border: 0; border-radius: 16px; padding: 1.4rem; max-width: min(440px, 94vw); color: #25392c; }
+.checking-solution summary { font-size: .9rem; color: #4945cf; cursor: pointer; }
+.checking-work dialog { border: 0; border-radius: 16px; padding: 1.4rem; max-width: min(440px, 94vw); color: #4945cf; }
 .checking-work dialog::backdrop { background: #14251f99; }
 .checking-work .sheet-dialog { width: min(1250px, 95vw); max-width: 95vw; }
 .sheet-dialog button { display: block; margin: 0 0 .75rem auto; }
-.checking-work .checking-actions .yes, .checking-work .review-primary { background: #206344; border-color: #206344; color: white; }
+.checking-work .checking-actions .yes, .checking-work .review-primary { background: #4945cf; border-color: #4945cf; color: white; }
 .checking-work .checking-actions .no { background: #fff3ef; border-color: #d99788; color: #902c21; }
-.checking-work .checking-actions .yes:hover:enabled { background: #17492f; }
+.checking-work .checking-actions .yes:hover:enabled { background: #4945cf; }
 .checking-work .checking-actions .no:hover:enabled { background: #ffddd6; }
 .checking-work .checking-verdict { min-height: 48px; min-width: 145px; font-size: 1rem; }
-.review-history article { padding: 1rem 0; border-top: 1px solid #dce2d9; }
+.review-history article { padding: 1rem 0; border-top: 1px solid #e0e3ec; }
 .review-history .checking-controls { margin: 1rem 0; align-items: end; }
 .review-history select { display: block; margin-top: .4rem; }
-.review-batch { background: #edf3ea; padding: 1rem; border-radius: 10px; margin-bottom: .8rem; }
+.review-batch { background: #eef0fd; padding: 1rem; border-radius: 10px; margin-bottom: .8rem; }
 @media (max-width: 600px) {
   .checking-work section { padding: .8rem; }
   .checking-work .checking-verdict { flex: 1; min-width: 115px; padding: .45rem; font-size: .9rem; }
@@ -93,16 +93,35 @@
   .sheet-dialog .answer-sheet { min-width: 750px; }
 }
 .review-history button, .review-history select {
-  font: inherit; border-radius: 8px; border: 1px solid #bdcbbf; background: white; color: #234c36;
+  font: inherit; border-radius: 8px; border: 1px solid #cdd2df; background: white; color: #4945cf;
 }
-.review-history button:hover:enabled { background: #eaf3ed; color: #18472e; }
+.review-history button:hover:enabled { background: #eef0fd; color: #4945cf; }
 .review-history fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .review-history article:first-of-type { border: 0; padding-top: 0; }
 .review-history article:last-child { padding-bottom: 0; }
 .review-grade { padding: .35rem .7rem; border-radius: 20px; font-weight: 600; }
-.review-grade.Correct, .review-status { background: #eaf3ed; color: #18472e; }
+.review-grade.Correct, .review-status { background: #eef0fd; color: #4945cf; }
 .review-grade.Incorrect { background: #fff0ec; color: #902c21; }
 .review-status { padding: .75rem; border-radius: 8px; margin: 0 0 1rem; }
-.review-batch summary { cursor: pointer; color: #205a41; font-weight: 600; }
+.review-batch summary { cursor: pointer; color: #4945cf; font-weight: 600; }
 .review-batch details[open] .checking-actions { margin-top: .75rem; }
 .review-batch ul { max-height: 15rem; overflow: auto; line-height: 1.7; }
+.checking-work { gap:16px }
+.checking-work section { border-color:#dfe2eb }
+.checking-work .review-tabs { max-width:100%; background:#e9ebf5 }
+.checking-auto { font-size:14px }
+.checking-controls>button:last-child { margin-left:auto }
+.queue-list { max-height:42vh; overflow:auto; padding:0; list-style:none }
+.queue-list li { padding:11px 4px; border-bottom:1px solid #e6e8f0; font-weight:600 }
+.demo-paper { padding:4%; background:repeating-linear-gradient(#789ace33 0 1px, transparent 1px 22px),repeating-linear-gradient(90deg,#789ace33 0 1px,transparent 1px 22px),#faf9f2; color:#25478a; font:italic clamp(18px,3vw,30px) Georgia,serif }
+.demo-paper div { padding:8px; border:1px solid #333 }
+.demo-paper b { font:700 15px Manrope,sans-serif; color:#222; margin-right:16px }
+@media(min-width:950px){
+ .checking-work section:has(> .checking-solution) { display:grid; grid-template-columns:1.55fr 1fr; gap:12px 24px; align-content:start }
+ .checking-work section:has(> .checking-solution)>* { grid-column:2 }
+ .checking-work section>.checking-solution { grid-column:1!important; grid-row:1/9; border:0; padding:0; margin:0 }
+}
+
+.checking-work>p[role=status] { margin:0; color:#596174; font-size:14px }
+.checking-work .review-primary:hover:enabled { color:white; background:#3935bd }
+.checking-work .checking-actions .yes:hover:enabled { color:white }

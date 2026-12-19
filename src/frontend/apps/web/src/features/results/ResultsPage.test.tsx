@@ -40,3 +40,24 @@ it.each(['private', 'pendingScore', 'wrongCells', 'impreciseVersion'])('rejects 
   if (variant === 'impreciseVersion') value.snapshotVersion = 9007199254740993;
   expect(() => readStandings(value, 'tournament')).toThrow();
 });
+
+it('finds a team in a large tournament without changing its rank or global progress', async () => {
+  const data = table();
+  data.teams = Array.from({ length: 150 }, (_, i) => ({
+    ...data.teams[i === 149 ? 2 : 0]!, teamId: String(i), rank: i+1, name: 'Команда ' + (i+1),
+  }));
+  vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(data)));
+  render(<SessionProvider><MemoryRouter initialEntries={['/results?tournamentId=tournament']}><ResultsPage /></MemoryRouter></SessionProvider>);
+  await screen.findByText('Проверено 149 из 150');
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: '150' } });
+  expect(screen.getByText('Команды · 1 из 150')).toBeVisible();
+  expect(screen.getByText('150')).toBeVisible();
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
+  fireEvent.click(screen.getByLabelText('Ждут проверки'));
+  expect(screen.getByText('Команда 150')).toBeVisible();
+  expect(screen.getByText('Команды · 1 из 150')).toBeVisible();
+  expect(screen.getByText('Проверено 149 из 150')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', {name:'Развернуть таблицу'}));
+  fireEvent.keyDown(window, {key:'Escape'});
+  expect(screen.getByRole('button', {name:'Развернуть таблицу'})).toBeVisible();
+});

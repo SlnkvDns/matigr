@@ -15,8 +15,7 @@ function Layout() {
       <a className="skip-link" href="#main">К содержимому</a>
       <header className="app-header">
         <Link className="brand" to={tournamentLocation('/results', tournamentId)} aria-label="Матигр — к таблице">
-          <span className="brand-mark" aria-hidden="true">м</span>
-          <span>матигр<span className="brand-caption">математические турниры</span></span>
+          <svg width="29" height="24" viewBox="0 0 29 24" fill="currentColor" aria-hidden="true"><path d="M1 22 8 2h5L6 22zm9 0L17 2h5l7 20h-6l-4-13-4 13z"/></svg>Матигр
         </Link>
         <nav className="main-nav" aria-label="Основная навигация">
           <NavLink to={tournamentLocation('/results', tournamentId)}>Таблица</NavLink>

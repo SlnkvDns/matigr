@@ -7,9 +7,15 @@ export function AnswerSheet({ paper, text }: { paper: Paper; text: string }) {
   const [unavailable, setUnavailable] = useState<string>();
   const dialog = useRef<HTMLDialogElement>(null);
   const task = import.meta.env.DEV && isDemoMaterialPlaceholder(text) && demoTask(paper.tournamentId, paper.taskId);
+  if (import.meta.env.DEV && paper.taskId.startsWith('abcd0000-') && demoTask(paper.tournamentId, paper.taskId)) {
+    const match = /^Демо-бланк № (\d+)\n(.+) = (\d+)$/.exec(text.trim());
+    if (match) return <div aria-label="Материал решения" className="demo-paper">
+      № {match[1]}<p>{match[2]} = {match[3]}</p><div><b>Ответ</b> {match[3]}</div>
+    </div>;
+  }
   if (!task) return <pre aria-label="Материал решения">{text}</pre>;
   const first = paper.taskId.startsWith('acdc');
-  const team = paper.teamId.startsWith('dd00') ? 1 : paper.teamId.startsWith('7c49') ? 2 : 0;
+  const team = paper.teamId.startsWith('abcd0000-') ? Number(paper.teamId.slice(-3)) % 3 : paper.teamId.startsWith('dd00') ? 1 : paper.teamId.startsWith('7c49') ? 2 : 0;
   const lines = first ? [
     ['n = 5k + 2,    5k ≡ 2 (mod 7)', 'k = 6 + 7m   ⇒   n = 32 + 35m', '10 ≤ n ≤ 99   ⇒   m = 0 или 1', 'Ответ: 32 и 67'],
     ['Проверим n = 32', '32 = 5 · 6 + 2', '32 = 7 · 4 + 4', 'Ответ: 32'],

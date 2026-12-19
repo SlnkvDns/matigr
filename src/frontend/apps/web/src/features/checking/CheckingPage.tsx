@@ -27,6 +27,7 @@ export function CheckingPage() {
   const [mode, setMode] = useState<'work' | 'previous' | 'history'>('work');
   const [automatic, setAutomatic] = useState(true);
   const [collapsed, setCollapsed] = useState(false);
+  const [pageCursor, setPageCursor] = useState<string>();
   const [page, setPage] = useState<Queue>();
   const [current, setCurrent] = useState<Assignment>();
   const task = import.meta.env.DEV && current ? demoTask(current.check.tournamentId, current.check.taskId) : undefined;
@@ -57,7 +58,7 @@ export function CheckingPage() {
       const assignment = await client.get<Assignment>('/me/assignment', { signal: cancellation.signal });
       const available = await client.get<Queue>(`/queues?${new URLSearchParams({ tournamentId: tournament, queue, ...(cursor ? { cursor } : {}) })}`, { signal: cancellation.signal });
       if (!isCurrent()) return;
-      setCurrent(assignment.data); setEtag(assignment.etag ?? undefined); setPage(available.data); setLoaded(true);
+      setCurrent(assignment.data); setEtag(assignment.etag ?? undefined); setPage(available.data); setPageCursor(cursor); setLoaded(true);
       if (assignment.data) {
         void client.text(`/checks/${encodeURIComponent(assignment.data.check.checkId)}/material`, { signal: cancellation.signal })
           .then(({ data }) => {
@@ -181,15 +182,18 @@ export function CheckingPage() {
           </div>
         </> : <p>{loaded ? 'У вас нет незавершённой проверки.' : 'Назначение уточняется.'}</p>}
       </section>
-      <section aria-label="Очередь проверок"><h2>Доступные проверки</h2>
-        <p>После пяти минут бездействия появится напоминание. Если за минуту не ответить, работа вернётся в очередь.</p>
-        <ul>{page?.items.map(item => <li key={item.checkId}>
-          {standings?.tasks.find(task => task.taskId === item.taskId)?.name ?? `Задача ${item.taskId}`} · команда {standings?.teams.find(team => team.teamId === item.teamId)?.name ?? item.teamId}
-        </li>)}</ul>
-        {page?.items.length === 0 && <p>Очередь пуста.</p>}
-        {page?.nextCursor && <button disabled={busy || !!pending} onClick={() => void load(page.nextCursor!)}>Следующая страница</button>}
+      <section aria-label="Очередь проверок"><div className="review-line"><h2>Доступные проверки</h2>
         <button className="review-primary" disabled={busy || !!current || !!pending || !loaded} onClick={() => void command({ path: '/me/assignments/next',
           body: { tournamentId: tournament, queue }, key: crypto.randomUUID() })}>Взять следующую</button>
+        </div>
+        <p>После пяти минут бездействия появится напоминание. Если за минуту не ответить, работа вернётся в очередь.</p>
+        <ul key={pageCursor} className="queue-list">{page?.items.map(item => <li key={item.checkId}>
+          {standings?.tasks.find(task => task.taskId === item.taskId)?.name ?? `Задача ${item.taskId}`} · {standings?.teams.find(team => team.teamId === item.teamId)?.name ?? item.teamId}
+        </li>)}</ul>
+        {page?.items.length === 0 && <p>Очередь пуста.</p>}
+        {pageCursor && <button disabled={busy || !!pending} onClick={() => void load()}>К началу очереди</button>}
+        {page?.nextCursor && <button disabled={busy || !!pending} onClick={() => void load(page.nextCursor!)}>Следующая страница</button>}
+
       </section></> }
     </div>}
   </Page>;

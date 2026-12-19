@@ -18,10 +18,19 @@ services:
         target: /var/lib/rabbitmq
       - ./rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
       - ../../.local/rabbitmq-definitions.json:/etc/rabbitmq/definitions.json:ro
+  checking-migrate:
+    volumes: [../../.local/showcase-data:/fixtures:ro]
   checking-api:
+    volumes: [../../.local/showcase-data:/fixtures:ro]
     ports: !override ['127.0.0.1:5201:8080']
+  results-migrate:
+    volumes: [../../.local/showcase-data:/fixtures:ro]
   results-api:
+    volumes: [../../.local/showcase-data:/fixtures:ro]
     ports: !override ['127.0.0.1:5202:8080']
+  appeals-migrate:
+    volumes: [../../.local/showcase-data:/fixtures:ro]
   appeals-api:
+    volumes: [../../.local/showcase-data:/fixtures:ro]
     ports: !override ['127.0.0.1:5203:8080']
 volumes: !reset {}
