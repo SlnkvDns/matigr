@@ -89,7 +89,59 @@ docker compose -p matigr-showcase -f infra/compose/compose.yaml -f infra/compose
 
 ## Проверки
 
-В Windows общий набор запускается командой `./scripts/check.ps1 -Restore` из корня. Перед восстановлением зависимостей остановите Vite, если он запущен на Windows. Для Linux и macOS порядок сборки и тестов приведён в [GitHub Actions](.github/workflows/ci.yml).
+Перед изменением выберите подходящие сценарии из [чек-листа по ревью PR № 1](docs/implementation/review-checklist.md). Команды выполняются из корня репозитория. [Общие правила](AGENTS.md) дополняют инструкции для [backend](src/backend/AGENTS.md) и [frontend](src/frontend/AGENTS.md).
+
+### macOS и Linux
+
+Для запуска обычного набора без PowerShell нужен Node.js с npm, для серверной части также нужен .NET SDK из [global.json](global.json). Проверьте версии по [описанию среды](docs/architecture/runtime-baseline.md). На Mac с Apple Silicon, если проект уже содержит локальный Node в `.local/tools/node-v22.14.0-darwin-arm64/bin`, его можно использовать только в текущем терминале.
+
+```sh
+if [ -x .local/tools/node-v22.14.0-darwin-arm64/bin/node ]; then
+  export PATH="$PWD/.local/tools/node-v22.14.0-darwin-arm64/bin:$PATH"
+fi
+node --version
+npm --version
+```
+
+При первой установке или после изменения lock-файла выполните `npm ci --ignore-scripts --no-audit --no-fund`. Для уже подготовленного рабочего каталога повторная установка не нужна. Следующий блок проверяет документацию, структуру, учебные данные, контракты и веб-приложение. Подготовка данных создаёт недостающие локальные ключи в `.local/secrets/`. Запускайте блоки по отдельности. При ошибке выполнение блока остановится.
+
+```sh
+(
+  set -e
+  node scripts/check-architecture.mjs
+  node scripts/check-docs.mjs
+  node --test tests/integration/http-readiness.test.mjs
+  node scripts/prepare-fixtures.mjs
+  node --test tests/fixtures/fixtures.test.mjs
+  npm run test:contracts
+  npm run check:api
+  npm run typecheck:web
+  npm run test:web
+  npm run build:web
+)
+```
+
+Сборка и тесты серверного решения требуют локального SDK. Команда `dotnet --version` из корня должна показать версию из `global.json`. Если установлен PowerShell и нужный SDK, весь обычный набор можно запустить одной командой `pwsh -File ./scripts/check.ps1 -Restore` вместо двух блоков.
+
+```sh
+(
+  set -e
+  dotnet --version
+  export DOTNET_CLI_HOME="$PWD/.local/dotnet-home"
+  export NUGET_PACKAGES="$PWD/.local/nuget"
+  dotnet restore src/backend/Matigr.slnx --locked-mode
+  dotnet build src/backend/Matigr.slnx --no-restore -c Release
+  dotnet test src/backend/Matigr.slnx --no-build --no-restore -c Release
+)
+```
+
+Для интеграционных проверок понадобятся работающий Docker и Compose. На macOS откройте Docker Desktop, дождитесь успешного `docker info` и проверьте `docker compose version`. Сценарии хранилищ запускаются отдельно от обычного набора и сами останавливают свои тестовые проекты. [Скрипт показа](scripts/showcase.command) для этих проверок не требуется.
+
+### Windows
+
+В PowerShell запустите `./scripts/check.ps1 -Restore`. Перед восстановлением зависимостей остановите Vite. При уже восстановленных зависимостях используйте `./scripts/check.ps1`. Скрипт выбирает `.tools/dotnet/dotnet.exe` при наличии, иначе системный SDK.
+
+### Выбор проверок по изменению
 
 | Что проверить | Команда или сценарий |
 | --- | --- |
