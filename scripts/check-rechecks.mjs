@@ -6,7 +6,15 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 
 const manifest = JSON.parse(await readFile(new URL('../infra/fixtures/manifest.json', import.meta.url)));
-const available = await sql('checking', "SELECT solution_id FROM checks c WHERE kind='Initial' AND state='Completed' AND origin='OrdinaryReview' AND NOT EXISTS (SELECT 1 FROM checks a WHERE a.solution_id=c.solution_id AND a.kind='Appeal') ORDER BY solution_id LIMIT 1");
+// The final assertion checks that the released reviewer cannot read the senior's
+// material. The senior profile can also take general assignments, so require two identities.
+const seniorId = manifest.subjects.find(s => s.testSubjectId === 'senior').subjectId;
+const available = await sql('checking', `SELECT c.solution_id FROM checks c
+  JOIN assignments owner ON owner.assignment_id=c.current_assignment_id
+  WHERE c.kind='Initial' AND c.state='Completed' AND c.origin='OrdinaryReview'
+    AND owner.reviewer_id<>${q(seniorId)}
+    AND NOT EXISTS (SELECT 1 FROM checks a WHERE a.solution_id=c.solution_id AND a.kind='Appeal')
+  ORDER BY c.solution_id LIMIT 1`);
 const solution = manifest.solutions.find(s => s.solutionId === available); assert.ok(solution, 'Need a completed ordinary fixture without a prior Appeal Check');
 const original = JSON.parse(await sql('checking', `SELECT row_to_json(c)::text FROM checks c WHERE solution_id=${q(solution.solutionId)} AND kind='Initial' AND state='Completed'`));
 assert.equal(original.origin, 'OrdinaryReview', 'Run after primary verdict scenarios');
