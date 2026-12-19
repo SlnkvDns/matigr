@@ -6,7 +6,7 @@ COPY contracts/events/ contracts/events/
 COPY src/backend/services/Results/ src/backend/services/Results/
 RUN dotnet restore src/backend/services/Results/Results.Api/Results.Api.csproj --locked-mode
 RUN dotnet publish src/backend/services/Results/Results.Api/Results.Api.csproj --no-restore -c Release -o /app
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.13@sha256:8af87eba5e7cdafb1514d7388be287365da97c132509e84dfe252ffd552398ca
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16@sha256:4377197d028aa12b767ac26a94b416109fc4cdda7c1c7658c2f761b4754229c7
 WORKDIR /app
 COPY --from=build /app ./
 COPY infra/compose/results-entrypoint.sh /app/entrypoint.sh
