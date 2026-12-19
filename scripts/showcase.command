@@ -41,6 +41,7 @@ if ! launchctl list "$label" >/dev/null 2>&1; then
     APPEALS_API_TARGET=http://127.0.0.1:5203 "$(command -v node)" "$PWD/node_modules/vite/bin/vite.js" \
     "$PWD/src/frontend/apps/web" --host 127.0.0.1 --port 5174 --strictPort
 fi
+node scripts/grade-showcase.mjs
 node scripts/check-showcase.mjs
 echo 'Демонстрация готова — http://127.0.0.1:5174/'
 if [[ "${1:-}" != --no-open ]]; then open http://127.0.0.1:5174/; fi
