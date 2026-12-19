@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Матигр · Варианты дизайна</title>
+  <link rel="stylesheet" href="./design.css">
+</head>
+<body>
+  <div id="preview"></div>
+  <div class="picker" role="group" aria-label="Варианты дизайна">
+    <span>Макет</span>
+    <a href="#contour"><i></i>Контур</a>
+    <a href="#paper"><i></i>Лист</a>
+    <a href="#pulse"><i></i>Импульс</a>
+    <button id="reset" title="Сбросить пробные оценки и апелляции" aria-label="Сбросить макет"></button>
+  </div>
+  <dialog aria-label="Бланк крупным планом"><button data-act="close">Закрыть</button><img alt="Бланк решения"></dialog>
+  <script type="module" src="./preview.js"></script>
+</body>
+</html>
