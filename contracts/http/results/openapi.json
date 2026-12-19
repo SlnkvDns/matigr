@@ -10,6 +10,223 @@
   "security": [],
   "tags": [{ "name": "Results" }, { "name": "Internal" }, { "name": "Health" }],
   "paths": {
+    "/api/v1/results/tournaments/{tournamentId}/reviews": {
+      "get": {
+        "operationId": "getReviewVersions",
+        "x-permission": "Jury or Senior in tournament scope",
+        "parameters": [
+          {
+            "name": "tournamentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "getReviewVersions",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateCache"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "resultId",
+                      "publicationId",
+                      "checkId",
+                      "outcome",
+                      "correctedBy",
+                      "publishedAt",
+                      "correctionId"
+                    ],
+                    "properties": {
+                      "resultId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "publicationId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "checkId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "outcome": {
+                        "type": "string",
+                        "enum": [
+                          "Correct",
+                          "Incorrect"
+                        ]
+                      },
+                      "correctedBy": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "publishedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "correctionId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "UserBearer": []
+          }
+        ]
+      }
+    },
+    "/internal/v1/results/review-corrections": {
+      "post": {
+        "operationId": "applyReviewCorrections",
+        "x-permission": "Appeals service only",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "applyReviewCorrections",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateCache"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "changed"
+                  ],
+                  "properties": {
+                    "changed": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "409": {
+            "description": "Stale assignment, publication or protected appeal",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateCache"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "tournamentId",
+                  "actorId",
+                  "operationId",
+                  "items"
+                ],
+                "properties": {
+                  "tournamentId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "actorId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "operationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "resultId",
+                        "publicationId",
+                        "outcome"
+                      ],
+                      "properties": {
+                        "resultId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "publicationId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "Correct",
+                            "Incorrect"
+                          ]
+                        }
+                      }
+                    },
+                    "minItems": 1,
+                    "maxItems": 500
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/results/tournaments/{tournamentId}/standings": {
       "get": {
         "operationId": "getTournamentStandings",

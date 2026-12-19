@@ -10,6 +10,8 @@ const apiPrefix = '/api/v1/results';
 test('Results OpenAPI 3.1 has exactly the approved public/private/internal read surface and health', () => {
   assert.equal(resultsOpenapi.openapi, '3.1.1');
   assert.deepEqual(new Set(ops.map(o => `${o.method} ${o.path}`)), new Set([
+    'get /api/v1/results/tournaments/{tournamentId}/reviews',
+    'post /internal/v1/results/review-corrections',
     `get ${apiPrefix}/tournaments/{tournamentId}/standings`,
     `get ${apiPrefix}/tournaments/{tournamentId}/standings/events`,
     `get ${apiPrefix}/me/tournaments/{tournamentId}/results`,

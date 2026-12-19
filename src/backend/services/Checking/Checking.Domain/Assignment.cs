@@ -4,7 +4,8 @@ public enum AssignmentState
 {
     Active,
     Completed,
-    Refused
+    Refused,
+    Expired
 }
 
 public sealed class Assignment

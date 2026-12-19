@@ -7,6 +7,7 @@ using Matigr.Transport;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddAppealsInfrastructure(builder.Configuration);
 builder.Services.AddAppealSubmissions();
+builder.Services.AddScoped<CorrectionGate>();
 var app = builder.Build();
 
 var migrateOnly = builder.Configuration.GetValue<bool>("Storage:MigrateOnly");
@@ -30,6 +31,7 @@ if (migrateOnly)
 if (await TransportOperations.RunAsync(app.Services, app.Configuration)) return;
 app.MapGet("/health/live", () => Results.Ok(new { status = "Alive" })).AllowAnonymous();
 app.MapAppealCommands();
+app.MapReviewCorrections();
 app.MapAppealSubmissions();
 app.MapAppealWork();
 app.MapGet("/health/ready", async (IAppealsReadiness readiness, CancellationToken cancellationToken) =>

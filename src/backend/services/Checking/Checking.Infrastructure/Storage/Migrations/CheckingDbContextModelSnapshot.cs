@@ -56,6 +56,7 @@ namespace Checking.Infrastructure.Storage.Migrations
                         .HasColumnType("text")
                         .HasColumnName("role");
 
+                    b.Property<DateTimeOffset?>("LastActivityAt").HasColumnType("timestamp with time zone").HasColumnName("last_activity_at");
                     b.Property<DateTimeOffset>("StartedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("started_at");
@@ -89,7 +90,7 @@ namespace Checking.Infrastructure.Storage.Migrations
                         {
                             t.HasCheckConstraint("ck_assignment_capability", "capability_hash ~ '^[a-f0-9]{64}$' AND length(capability_ciphertext) > 0");
 
-                            t.HasCheckConstraint("ck_assignment_state_time", "(state = 'Active' AND ended_at IS NULL)\nOR (state IN ('Completed','Refused') AND ended_at IS NOT NULL AND ended_at >= started_at)");
+                            t.HasCheckConstraint("ck_assignment_state_time", "(state = 'Active' AND ended_at IS NULL)\nOR (state IN ('Completed','Refused','Expired') AND ended_at IS NOT NULL AND ended_at >= started_at)");
                         });
                 });
 

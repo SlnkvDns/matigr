@@ -12,6 +12,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddApiProblemDetails();
 builder.Services.AddCheckingIdentity(builder.Configuration, builder.Environment);
 builder.Services.AddCheckingStorage(builder.Configuration);
+builder.Services.AddHostedService<AssignmentExpiryWorker>();
 builder.Services.AddCheckingTransport(builder.Configuration);
 if (builder.Environment.IsEnvironment("Local") || builder.Environment.IsEnvironment("Test"))
     builder.Services.AddPreparedCheckingFixtures(builder.Configuration);

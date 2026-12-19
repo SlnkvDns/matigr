@@ -58,6 +58,7 @@ internal sealed class AssignmentRow
     public string CapabilityHash { get; set; } = "";
     public string CapabilityCiphertext { get; set; } = "";
     public AssignmentState State { get; set; }
+    public DateTimeOffset? LastActivityAt { get; set; }
     public DateTimeOffset StartedAt { get; set; }
     public DateTimeOffset? EndedAt { get; set; }
 }

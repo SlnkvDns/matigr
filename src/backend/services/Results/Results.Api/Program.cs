@@ -7,6 +7,7 @@ using Matigr.Transport;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddResultsInfrastructure(builder.Configuration);
+builder.Services.AddScoped<ReviewCorrections>();
 builder.Services.AddSingleton<StandingsConnectionLimits>();
 
 var app = builder.Build();

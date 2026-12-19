@@ -43,7 +43,8 @@ public sealed record ScoringRule
 }
 
 public sealed record ResultPublication(Guid PublicationId, long ResultVersion, Guid ResultId,
-    Evaluation Source, decimal Score, ScoringRule Rule, DateTimeOffset PublishedAt);
+    Evaluation Source, decimal Score, ScoringRule Rule, DateTimeOffset PublishedAt,
+    Guid? CorrectedBy = null, Guid? CorrectionId = null);
 public sealed record EvaluationReceipt(Guid EvaluationId, bool Applied, bool Changed,
     ResultPublication? Publication, string? ReasonCode);
 

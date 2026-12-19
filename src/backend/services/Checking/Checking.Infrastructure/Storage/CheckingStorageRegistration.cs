@@ -18,6 +18,8 @@ public static class CheckingStorageRegistration
         services.AddScoped(provider => new CheckingWork(provider.GetRequiredService<CheckingDbContext>(),
             provider.GetRequiredService<StorageProtection>(), provider.GetService<IReadOnlyMaterialStore>() ?? new UnconfiguredMaterialStore(),
             provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<QueueReadOptions>()));
+        services.AddScoped<IReviewHistory>(provider => provider.GetRequiredService<CheckingWork>());
+        services.AddScoped<IAssignmentActivity>(provider => provider.GetRequiredService<CheckingWork>());
         services.AddScoped<ICheckingCommands>(provider => provider.GetRequiredService<CheckingWork>());
         services.AddScoped<ICheckingReads>(provider => provider.GetRequiredService<CheckingWork>());
         services.AddScoped<ICheckingMaterial>(provider => provider.GetRequiredService<CheckingWork>());

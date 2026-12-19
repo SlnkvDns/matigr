@@ -166,3 +166,83 @@ it('412 reconciles assignment without resubmitting a verdict under a new key', a
   await screen.findByText('У вас нет незавершённой проверки.'); expect(posts).toBe(1);
   expect(screen.queryByText('Повторить прежний запрос')).toBeNull();
 });
+
+it('shows a scalable paper and keeps the statement hidden across automatic assignment', async () => {
+  let index = 0;
+  const calls: string[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+    if (init.method === 'POST') {
+      calls.push(url);
+      if (url.endsWith('/next')) index++;
+      return jsonResponse({});
+    }
+    if (url.includes('/queues?')) return jsonResponse({ items: [] });
+    if (url.endsWith('/material')) return placeholder(1);
+    if (url.endsWith('/me/assignment')) return new Response(JSON.stringify({
+      check: { checkId: 'check' + index, kind: 'Initial', taskId: demoTaskOne, state: 'Assigned',
+        teamId: 'team' + index, tournamentId: demoTournament },
+      assignmentId: 'a' + index, capability: 'test',
+    }), { headers: { 'Content-Type': 'application/json', ETag: '"2"' } });
+    return jsonResponse({});
+  }));
+  render(<SessionProvider provider={{ choices: [], select: async () => {
+    const user = credential(); return { ...user, profile: { ...user.profile, tournamentIds: [demoTournament] } };
+  } }}><Login /><PrivateSessionBoundary><CheckingPage /></PrivateSessionBoundary></SessionProvider>);
+  fireEvent.click(screen.getByText('Войти'));
+  await screen.findByRole('button', { name: 'Увеличить бланк' });
+  fireEvent.click(screen.getByText('Скрыть условие'));
+  fireEvent.click(screen.getByText('Правильно'));
+  await screen.findByText(/Команда: team1/);
+  expect(screen.getByText('Показать условие')).toBeVisible();
+  expect(calls).toEqual(['/api/v1/checking/checks/check0/complete', '/api/v1/checking/me/assignments/next']);
+});
+
+it('previews only unprotected rows and sends exact publication versions after confirmation', async () => {
+  const { fetcher } = await setup();
+  const changes: unknown[] = [];
+  fetcher.mockImplementation(async (url, init) => {
+    if (init.method === 'POST') { changes.push(JSON.parse(String(init.body))); return jsonResponse({ changed: 1 }); }
+    if (url.includes('/history?')) return jsonResponse([1, 2, 3].map(id => ({
+      check: { checkId: 'c' + id, kind: 'Initial', taskId: 'task', teamId: 'team' + id, outcome: 'Correct' },
+      completedAt: '2026-10-23T04:00:00Z', reviewerId: 'other-reviewer',
+    })));
+    if (url.endsWith('/reviews')) return jsonResponse([1, 2, 3].map(id => ({
+      checkId: 'c' + id, publicationId: 'p' + id, resultId: 'r' + id, outcome: id === 3 ? 'Incorrect' : 'Correct',
+    })));
+    if (url.endsWith('/review-corrections')) return jsonResponse(['r1']);
+    return jsonResponse({});
+  });
+  fireEvent.click(screen.getByText('История проверок'));
+  expect(await screen.findByText(/Подана апелляция/)).toBeVisible();
+  fireEvent.change(screen.getByLabelText('Оценка'), { target: { value: 'Correct' } });
+  expect(screen.getByText('Можно исправить 1 из 2')).toBeVisible();
+  fireEvent.click(screen.getByText('Поменять оценки на обратные'));
+  expect(changes).toHaveLength(0);
+  fireEvent.click(screen.getByText('Подтвердить исправление'));
+  await screen.findByText(/Исправлено оценок/);
+  expect(changes).toEqual([[{ resultId: 'r2', publicationId: 'p2', outcome: 'Incorrect' }]]);
+});
+
+it('requires explicit presence confirmation after five idle minutes without a visible countdown', async () => {
+  const { fetcher } = await setup();
+  const events: string[] = [];
+  fetcher.mockImplementation(async (url: string) => {
+    if (url.includes('/activity?')) {
+      const action = url.split('action=')[1]!;
+      events.push(action);
+      return jsonResponse({ idleSeconds: action === 'confirm' ? 0 : 300 });
+    }
+    if (url.includes('/queues?')) return jsonResponse({ items: [] });
+    if (url.endsWith('/material')) return textResponse('Бланк');
+    return jsonResponse({ check: { checkId: 'check', state: 'Assigned', taskId: 'task', teamId: 'team' },
+      assignmentId: 'a', startedAt: new Date().toISOString() });
+  });
+  fireEvent.click(screen.getByText('Обновить'));
+  const question = await screen.findByRole('dialog');
+  expect(question).toHaveTextContent('Вы ещё здесь?');
+  fireEvent.pointerMove(window);
+  expect(events).toEqual(['status']);
+  fireEvent.click(screen.getByText('Я здесь, продолжить'));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(events).toEqual(['status', 'confirm']);
+});

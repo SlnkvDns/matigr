@@ -11,22 +11,42 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Matigr.Appeals.Infrastructure;
 
-internal sealed class ResultsBasisClient(HttpClient http, IConfiguration config) : IResultsBasis
+internal sealed class ResultsBasisClient(HttpClient http, IConfiguration config) : IResultsBasis, ICorrectionClient
 {
-    public async Task<PublishedBasis> GetAsync(Guid result, long expectedVersion, CancellationToken ct)
+    private async Task<string> ServiceTokenAsync(CancellationToken ct)
     {
-        if (result == Guid.Empty || expectedVersion < 1) throw new AppealOperationException(400, "InvalidRequest");
         var privatePath = config["ResultsServiceIdentity:PrivateKeyPath"];
         var issuer = config["ResultsServiceIdentity:Issuer"]; var audience = config["ResultsServiceIdentity:Audience"];
         if (privatePath is null || issuer is null || audience is null || http.BaseAddress is null) throw new AppealOperationException(503, "ResultsUnavailable");
-        try {
-            using var key = RSA.Create(); key.ImportFromPem(await File.ReadAllTextAsync(privatePath, ct));
-            if (key.KeySize < 3072) throw new InvalidOperationException("RSA 3072 required.");
-            var now = DateTime.UtcNow;
-            var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor {
+        using var key = RSA.Create(); key.ImportFromPem(await File.ReadAllTextAsync(privatePath, ct));
+        if (key.KeySize < 3072) throw new InvalidOperationException("RSA 3072 required.");
+        var now = DateTime.UtcNow;
+        return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor {
                 Issuer = issuer, Audience = audience, TokenType = "at+jwt", Claims = new Dictionary<string, object> { ["sub"] = "Appeals", ["token_use"] = "service" },
                 NotBefore = now, IssuedAt = now, Expires = now.AddMinutes(1), SigningCredentials = new(new RsaSecurityKey(key) {
                     CryptoProviderFactory = new() { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256) });
+    }
+
+    public async Task CorrectAsync(Guid tournament, Guid actor, Guid operation, CorrectionItem[] items, CancellationToken ct)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/internal/v1/results/review-corrections");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await ServiceTokenAsync(ct));
+            request.Content = System.Net.Http.Json.JsonContent.Create(new { tournamentId = tournament, actorId = actor, operationId = operation, items });
+            using var response = await http.SendAsync(request, ct);
+            if (response.StatusCode == HttpStatusCode.Conflict) throw new AppealOperationException(409, "ResultVersionConflict");
+            if (response.StatusCode != HttpStatusCode.OK) throw new AppealOperationException(503, "ResultsUnavailable");
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or CryptographicException)
+        { throw new AppealOperationException(503, "ResultsUnavailable"); }
+    }
+
+    public async Task<PublishedBasis> GetAsync(Guid result, long expectedVersion, CancellationToken ct)
+    {
+        if (result == Guid.Empty || expectedVersion < 1) throw new AppealOperationException(400, "InvalidRequest");
+        try {
+            var token = await ServiceTokenAsync(ct);
             using var request = new HttpRequestMessage(HttpMethod.Get, $"/internal/v1/results/{result:D}/appeal-basis?expectedResultVersion={expectedVersion.ToString(CultureInfo.InvariantCulture)}");
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true, NoStore = true };

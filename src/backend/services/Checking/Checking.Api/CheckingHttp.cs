@@ -1,3 +1,4 @@
+using Matigr.Checking.Infrastructure.Storage;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Matigr.Checking.Api.Identity;
@@ -11,6 +12,13 @@ public static class CheckingHttp
 {
     public static void MapCheckingWork(this RouteGroupBuilder group)
     {
+        group.MapGet("/history", (Guid tournamentId, HttpContext context, IReviewHistory history, CancellationToken ct) =>
+            Guard(context, async () => Results.Ok(await history.HistoryAsync(context.CurrentSubject(), tournamentId, ct))));
+        group.MapGet("/history/{checkId:guid}/material", (Guid checkId, HttpContext context, IReviewHistory history, CancellationToken ct) =>
+            Guard(context, async () => Results.Stream(await history.ArchivedAsync(context.CurrentSubject(), checkId, ct), "text/plain; charset=utf-8")));
+        group.MapPost("/me/assignments/{assignmentId:guid}/activity", (Guid assignmentId, string action, HttpContext context,
+            IAssignmentActivity work, CancellationToken ct) => Guard(context, async () =>
+                Results.Ok(await work.TouchAsync(context.CurrentSubject(), assignmentId, action, ct))));
         foreach (var operation in new[] { "complete", "refuse" })
         {
             var complete = operation == "complete";

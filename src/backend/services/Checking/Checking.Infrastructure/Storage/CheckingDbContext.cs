@@ -120,7 +120,7 @@ public sealed class CheckingDbContext(DbContextOptions<CheckingDbContext> option
             {
                 t.HasCheckConstraint("ck_assignment_state_time", """
                     (state = 'Active' AND ended_at IS NULL)
-                    OR (state IN ('Completed','Refused') AND ended_at IS NOT NULL AND ended_at >= started_at)
+                    OR (state IN ('Completed','Refused','Expired') AND ended_at IS NOT NULL AND ended_at >= started_at)
                     """);
                 t.HasCheckConstraint("ck_assignment_capability", "capability_hash ~ '^[a-f0-9]{64}$' AND length(capability_ciphertext) > 0");
             });

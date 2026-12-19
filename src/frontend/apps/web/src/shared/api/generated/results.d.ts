@@ -1,5 +1,37 @@
 // Generated from contracts/http/results/openapi.json. Run npm run generate:api; do not edit.
 export interface paths {
+    "/api/v1/results/tournaments/{tournamentId}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getReviewVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/results/review-corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["applyReviewCorrections"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/results/tournaments/{tournamentId}/standings": {
         parameters: {
             query?: never;
@@ -255,6 +287,100 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getReviewVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tournamentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description getReviewVersions */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["PrivateCache"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        resultId: string;
+                        /** Format: uuid */
+                        publicationId: string;
+                        /** Format: uuid */
+                        checkId: string;
+                        /** @enum {string} */
+                        outcome: "Correct" | "Incorrect";
+                        /** Format: uuid */
+                        correctedBy: string | null;
+                        /** Format: date-time */
+                        publishedAt: string;
+                        /** Format: uuid */
+                        correctionId: string | null;
+                    }[];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    applyReviewCorrections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    tournamentId: string;
+                    /** Format: uuid */
+                    actorId: string;
+                    /** Format: uuid */
+                    operationId: string;
+                    items: {
+                        /** Format: uuid */
+                        resultId: string;
+                        /** Format: uuid */
+                        publicationId: string;
+                        /** @enum {string} */
+                        outcome: "Correct" | "Incorrect";
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description applyReviewCorrections */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["PrivateCache"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Stale assignment, publication or protected appeal */
+            409: {
+                headers: {
+                    "Cache-Control": components["headers"]["PrivateCache"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            503: components["responses"]["Unavailable"];
+        };
+    };
     getTournamentStandings: {
         parameters: {
             query?: never;

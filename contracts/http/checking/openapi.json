@@ -28,6 +28,187 @@
     }
   ],
   "paths": {
+    "/api/v1/checking/history": {
+      "get": {
+        "operationId": "getReviewHistory",
+        "x-permission": "Jury or Senior in tournament scope",
+        "parameters": [
+          {
+            "name": "tournamentId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "getReviewHistory",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateCache"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "check",
+                      "reviewerId",
+                      "completedAt"
+                    ],
+                    "properties": {
+                      "check": {
+                        "$ref": "#/components/schemas/CompletedCheckView"
+                      },
+                      "reviewerId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "completedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/checking/history/{checkId}/material": {
+      "get": {
+        "operationId": "getArchivedMaterial",
+        "x-permission": "Jury or Senior in tournament scope",
+        "parameters": [
+          {
+            "name": "checkId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "getArchivedMaterial",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateCache"
+              }
+            },
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/checking/me/assignments/{assignmentId}/activity": {
+      "post": {
+        "operationId": "assignmentActivity",
+        "x-permission": "Jury or Senior in tournament scope",
+        "parameters": [
+          {
+            "name": "assignmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "activity",
+                "status",
+                "confirm"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "assignmentActivity",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateCache"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "idleSeconds"
+                  ],
+                  "properties": {
+                    "idleSeconds": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "409": {
+            "description": "Stale assignment, publication or protected appeal",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateCache"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/checking/queues": {
       "get": {
         "operationId": "getCheckingQueue",

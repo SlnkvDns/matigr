@@ -15,6 +15,9 @@ const params = operation => (operation.parameters ?? []).map(resolveObject);
 test('OpenAPI 3.1 validates and exposes exactly the approved Checking surface plus health', () => {
   assert.equal(openapi.openapi, '3.1.1');
   assert.deepEqual(new Set(operations.map(o => `${o.method} ${o.path}`)), new Set([
+    'get /api/v1/checking/history',
+    'get /api/v1/checking/history/{checkId}/material',
+    'post /api/v1/checking/me/assignments/{assignmentId}/activity',
     `get ${prefix}/queues`, `post ${prefix}/me/assignments/next`, `get ${prefix}/me/assignment`,
     `get ${prefix}/checks/{checkId}`, `get ${prefix}/checks/{checkId}/material`,
     `post ${prefix}/checks/{checkId}/complete`, `post ${prefix}/checks/{checkId}/refuse`,

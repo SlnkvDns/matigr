@@ -39,6 +39,8 @@ internal sealed partial class CheckingWork
             return JsonSerializer.Deserialize<CheckView>(protection.RestoreHttpResponse(reviewer, operation, storageKey,
                 receipt.ResponseCiphertext), CheckingJson.Options)!;
         }
+        if (a.State == AssignmentState.Active && clock.GetUtcNow() - (a.LastActivityAt ?? a.StartedAt) >= Timeout)
+            throw new CheckingOperationException(409, "AssignmentExpired");
         if (row.Version != expectedVersion) throw new CheckingOperationException(412, "CheckVersionConflict");
         if (a.State != AssignmentState.Active || row.CurrentAssignmentId != assignmentId
             || row.State is not (CheckState.Assigned or CheckState.SeniorAssigned)

@@ -19,7 +19,9 @@ public static class AppealsInfrastructureRegistration
         services.AddScoped<IManualEnd, ManualEnd>();
         services.AddScoped<IAppealWork, AppealWork>();
         services.AddAppealsTransport(configuration);
-        services.AddHttpClient<IResultsBasis, ResultsBasisClient>(http => {
+        services.AddTransient<IResultsBasis>(provider => provider.GetRequiredService<ResultsBasisClient>());
+        services.AddTransient<ICorrectionClient>(provider => provider.GetRequiredService<ResultsBasisClient>());
+        services.AddHttpClient<ResultsBasisClient>(http => {
             if (configuration["Results:BaseUrl"] is { } url) http.BaseAddress = new Uri(url);
             var timeout = configuration.GetValue<int?>("Results:TimeoutSeconds") ?? 5;
             if (timeout < 1) throw new InvalidOperationException("Positive Results timeout required.");

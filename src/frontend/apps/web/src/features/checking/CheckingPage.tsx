@@ -6,6 +6,9 @@ import { ApiProblemNotice } from '../../shared/ui/ApiProblemNotice';
 import { Page } from '../../shared/ui/Page';
 import { useStandingsLabels } from '../results/useStandingsLabels';
 import { demoTask, isDemoMaterialPlaceholder } from './demoTasks';
+import { AnswerSheet } from './AnswerSheet';
+import { ReviewHistory } from './ReviewHistory';
+import { Presence } from './Presence';
 import './checking.css';
 
 type Assignment = components['schemas']['MyAssignment'];
@@ -19,14 +22,17 @@ export function CheckingPage() {
   const permitted = profile?.roles.some(r => r === 'Jury' || r === 'Senior');
   const [tournament, setTournament] = useState(profile?.tournamentIds[0] ?? '');
   const standings = useStandingsLabels(permitted ? tournament : '');
-  const [queue, setQueue] = useState<'general' | 'senior'>('general');
+  const senior = profile?.roles.includes('Senior');
+  const [queue, setQueue] = useState<'general' | 'senior'>(senior && !profile?.roles.includes('Jury') ? 'senior' : 'general');
+  const [mode, setMode] = useState<'work' | 'previous' | 'history'>('work');
+  const [automatic, setAutomatic] = useState(true);
+  const [collapsed, setCollapsed] = useState(false);
   const [page, setPage] = useState<Queue>();
   const [current, setCurrent] = useState<Assignment>();
   const task = import.meta.env.DEV && current ? demoTask(current.check.tournamentId, current.check.taskId) : undefined;
   const [etag, setEtag] = useState<string>();
   const [material, setMaterial] = useState<Material>();
-  const example = import.meta.env.DEV && task && material?.status === 'ready' && isDemoMaterialPlaceholder(material.text)
-    ? task.solution : undefined;
+  const example = import.meta.env.DEV && task && material?.status === 'ready' && isDemoMaterialPlaceholder(material.text);
   const [error, setError] = useState<unknown>();
   const [reading, setReading] = useState(false);
   const [commanding, setCommanding] = useState(false);
@@ -93,6 +99,16 @@ export function CheckingPage() {
       if (!active.current) return;
       setPending(undefined); setNotice(operation.path.endsWith('/refuse') ? 'Проверка передана в очередь старшего.'
         : operation.path.endsWith('/complete') ? 'Вердикт сохранён. Результаты обновляются автоматически.' : 'Запрос назначения выполнен.');
+      if (operation.path.endsWith('/complete') && automatic && current?.check.kind === 'Initial'
+        && mode === 'work' && !document.hidden && current.check.tournamentId === tournament) {
+        const next = { path: '/me/assignments/next', key: crypto.randomUUID(),
+          body: { tournamentId: tournament, queue: current.check.state === 'SeniorAssigned' ? 'senior' : 'general' } };
+        setPending(next);
+        setCurrent(undefined); setMaterial(undefined);
+        await session.workspace().client('/api/v1/checking').command(next.path, next.body, { idempotencyKey: next.key });
+        if (!active.current) return;
+        setPending(undefined);
+      }
       channel.current?.postMessage({ type: 'changed' });
       await load();
     } catch (e) {
@@ -110,26 +126,40 @@ export function CheckingPage() {
   }
   return <Page title="Проверка решений" description="Рабочее место жюри для проверки решений команд.">
     {!permitted ? <p>Для проверки войдите как член жюри.</p> : <div className="checking-work">
+      {current?.startedAt && <Presence id={current.assignmentId} key={current.assignmentId} expired={() => {
+        setCurrent(undefined); setMaterial(undefined); setPending(undefined);
+        setNotice('Назначение завершено. Обновляем очередь.');
+        window.setTimeout(() => { if (active.current) void load(); }, 2300);
+      }}/>}
+      <nav className="review-tabs" aria-label="Режим проверки">
+        {(['work','previous','history'] as const).map((value, i) => <button key={value} disabled={commanding || !!pending}
+          aria-pressed={mode === value} onClick={() => setMode(value)}>{['Проверка', '← Предыдущая', 'История проверок'][i]}</button>)}
+      </nav>
+      {mode !== 'work' ? <ReviewHistory key={mode} tournament={tournament} standings={standings} previous={mode === 'previous'}
+        close={() => setMode('work')}/> : <>
       <div className="checking-controls">
-        <label>Турнир <select value={tournament} disabled={busy || !!pending} onChange={e => setTournament(e.target.value)}>
+        {profile!.tournamentIds.length > 1 && <label>Турнир <select value={tournament} disabled={busy || !!pending} onChange={e => setTournament(e.target.value)}>
           {profile!.tournamentIds.map(id => <option key={id} value={id}>{id}</option>)}
-        </select></label>
-        <label>Очередь <select value={queue} disabled={busy || !!pending} onChange={e => setQueue(e.target.value as 'general' | 'senior')}>
+        </select></label>}
+        {senior && profile!.roles.includes('Jury') && <label>Очередь <select value={queue} disabled={busy || !!pending} onChange={e => setQueue(e.target.value as 'general' | 'senior')}>
           <option value="general">Общая</option>{profile!.roles.includes('Senior') && <option value="senior">Старшего жюри</option>}
-        </select></label>
+        </select></label>}
+        <label className="checking-auto"><input type="checkbox" checked={automatic} disabled={busy || !!pending}
+          onChange={event => setAutomatic(event.target.checked)}/> Следующая работа автоматически</label>
         <button disabled={busy} onClick={() => void load()}>Обновить</button>
       </div>
       {error !== undefined && <ApiProblemNotice error={error} />}
       {pending && !busy && <button onClick={() => void command(pending)}>Повторить прежний запрос</button>}
       {notice && <p role="status">{notice}</p>}
       {busy && <p role="status">Загрузка…</p>}
-      <section aria-label="Текущая проверка"><h2>Ваша проверка</h2>
+      <section aria-label="Текущая проверка">{!current && <h2>Ваша проверка</h2>}
         {current ? <>
-          <p>{standings?.tasks.find(task => task.taskId === current.check.taskId)?.name ?? `Задача ${current.check.taskId}`}</p>
-          <p>Команда: {standings?.teams.find(team => team.teamId === current.check.teamId)?.name ?? current.check.teamId}</p>
-          <p>{current.check.state === 'SeniorAssigned' ? 'Назначена вам из очереди старшего жюри'
-            : current.check.kind === 'Appeal' ? 'Ваша перепроверка по апелляции' : 'Назначена вам'}</p>
-          {task && <div className="checking-statement">
+          <div className="review-line"><h2>{standings?.tasks.find(task => task.taskId === current.check.taskId)?.name ?? `Задача ${current.check.taskId}`}</h2>
+          <p>Команда: {standings?.teams.find(team => team.teamId === current.check.teamId)?.name ?? current.check.teamId}</p></div>
+          <div className="review-line review-meta"><span>{current.check.state === 'SeniorAssigned' ? 'Назначена вам из очереди старшего жюри'
+            : current.check.kind === 'Appeal' ? 'Ваша перепроверка по апелляции' : 'Назначена вам'}</span>
+          {task && <button aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>{collapsed ? 'Показать условие' : 'Скрыть условие'}</button>}</div>
+          {task && !collapsed && <div className="checking-statement">
             <h3>Учебное условие</h3>
             <p>{task.statement}</p>
           </div>}
@@ -140,27 +170,27 @@ export function CheckingPage() {
               <ApiProblemNotice error={material.error} />
               <button disabled={busy || !!pending} onClick={() => void load()}>Повторить загрузку решения</button>
             </>}
-            {material?.status === 'ready' && <pre aria-label="Материал решения">{example ?? material.text}</pre>}
+            {material?.status === 'ready' && <AnswerSheet paper={current.check} text={material.text}/>}
           </div>}
           <div className="checking-actions">
             {loaded && material?.status === 'ready' && <>
-              <button className="checking-verdict" disabled={busy || !!pending} onClick={() => verdict('Correct')}>Правильно</button>
-              <button className="checking-verdict" disabled={busy || !!pending} onClick={() => verdict('Incorrect')}>Неправильно</button>
+              <button className="checking-verdict yes" disabled={busy || !!pending} onClick={() => verdict('Correct')}>Правильно</button>
+              <button className="checking-verdict no" disabled={busy || !!pending} onClick={() => verdict('Incorrect')}>Неправильно</button>
             </>}
             {current.check.state === 'Assigned' && <button className="checking-transfer" disabled={busy || !!pending || !loaded} onClick={() => verdict()}>Передать старшему</button>}
           </div>
         </> : <p>{loaded ? 'У вас нет незавершённой проверки.' : 'Назначение уточняется.'}</p>}
       </section>
       <section aria-label="Очередь проверок"><h2>Доступные проверки</h2>
-        <p>Очередь не резервирует работу. Назначение подтверждает сервер.</p>
+        <p>После пяти минут бездействия появится напоминание. Если за минуту не ответить, работа вернётся в очередь.</p>
         <ul>{page?.items.map(item => <li key={item.checkId}>
           {standings?.tasks.find(task => task.taskId === item.taskId)?.name ?? `Задача ${item.taskId}`} · команда {standings?.teams.find(team => team.teamId === item.teamId)?.name ?? item.teamId}
         </li>)}</ul>
         {page?.items.length === 0 && <p>Очередь пуста.</p>}
         {page?.nextCursor && <button disabled={busy || !!pending} onClick={() => void load(page.nextCursor!)}>Следующая страница</button>}
-        <button disabled={busy || !!current || !!pending || !loaded} onClick={() => void command({ path: '/me/assignments/next',
+        <button className="review-primary" disabled={busy || !!current || !!pending || !loaded} onClick={() => void command({ path: '/me/assignments/next',
           body: { tournamentId: tournament, queue }, key: crypto.randomUUID() })}>Взять следующую</button>
-      </section>
+      </section></> }
     </div>}
   </Page>;
 }

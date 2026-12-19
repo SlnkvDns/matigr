@@ -13,6 +13,21 @@ public static class ResultsHttp
         title: "Operation unavailable", extensions: new Dictionary<string, object?> { ["code"] = code, ["correlationId"] = context.TraceIdentifier });
     public static void MapResultReads(this WebApplication app)
     {
+        app.MapGet("/api/v1/results/tournaments/{tournamentId:guid}/reviews", (Guid tournamentId, HttpContext context,
+            ReviewCorrections reviews, IConfiguration config, CancellationToken ct) => Guard(context, async () => {
+            context.Response.Headers.CacheControl = "private, no-store";
+            var user = await ResultsIdentity.Verify(context, config, false);
+            if (user is null) return Problem(context, 401, "Unauthorized");
+            if (!(user.IsInRole("Jury") || user.IsInRole("Senior")) || !user.HasClaim("tournament_id", tournamentId.ToString("D")))
+                return Problem(context, 403, "Forbidden");
+            return HttpResults.Ok(await reviews.VersionsAsync(tournamentId, ct));
+        }));
+        app.MapPost("/internal/v1/results/review-corrections", (RevisionBatch batch, HttpContext context,
+            ReviewCorrections reviews, IConfiguration config, CancellationToken ct) => Guard(context, async () => {
+            context.Response.Headers.CacheControl = "private, no-store";
+            if (await ResultsIdentity.Verify(context, config, true) is null) return Problem(context, 401, "Unauthorized");
+            return HttpResults.Ok(new { changed = await reviews.CorrectAsync(batch, ct) });
+        }));
         app.MapGet("/api/v1/results/tournaments/{tournamentId}/standings", (string tournamentId, HttpContext context, StandingsCache cache, CancellationToken ct) => Guard(context, async () => {
             if (!Guid.TryParse(tournamentId, out var tournament)) return Problem(context, 404, "TournamentNotFound");
             var view = await cache.ReadAsync(tournament, ct);

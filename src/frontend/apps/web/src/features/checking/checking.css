@@ -50,3 +50,36 @@
   text-underline-offset: 3px;
 }
 .checking-actions .checking-transfer:hover:enabled { background: #e9efe6; }
+
+.review-line, .review-tabs, .review-batch { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; justify-content: space-between; }
+.review-tabs { justify-content: flex-start; gap: .3rem; padding: .3rem; background: #eef1eb; border-radius: 12px; width: fit-content; }
+.checking-work .review-tabs button { background: transparent; border: 0; color: #43544a; font-weight: 600; }
+.checking-work .review-tabs button[aria-pressed=true] { background: white; color: #194d36; box-shadow: 0 1px 5px #1638211f; }
+.review-line h2, .review-line p { margin: 0; }
+.review-meta { color: #59665f; font-size: .88rem; margin-top: .35rem; }
+.review-meta button { color: #205a41; background: none; text-decoration: underline; border: 0; }
+.checking-auto { display: flex; align-items: center; gap: .45rem; }
+.checking-auto input { width: 18px; height: 18px; accent-color: #216346; }
+.checking-work .sheet-preview { padding: 0; display: block; width: 100%; max-width: 760px; margin: .75rem auto;
+  border: 1px solid #d5d6cd; cursor: zoom-in; box-shadow: 0 3px 8px #2c442015; border-radius: 3px; overflow: hidden; }
+.answer-sheet { display: block; width: 100%; }
+.checking-solution summary { font-size: .9rem; color: #476254; cursor: pointer; }
+.checking-work dialog { border: 0; border-radius: 16px; padding: 1.4rem; max-width: min(440px, 94vw); color: #25392c; }
+.checking-work dialog::backdrop { background: #14251f99; }
+.checking-work .sheet-dialog { width: min(1250px, 95vw); max-width: 95vw; }
+.sheet-dialog button { display: block; margin: 0 0 .75rem auto; }
+.checking-work .checking-actions .yes, .checking-work .review-primary { background: #206344; border-color: #206344; color: white; }
+.checking-work .checking-actions .no { background: #fff3ef; border-color: #d99788; color: #902c21; }
+.checking-work .checking-actions .yes:hover:enabled { background: #17492f; }
+.checking-work .checking-actions .no:hover:enabled { background: #ffddd6; }
+.checking-work .checking-verdict { min-height: 48px; min-width: 145px; font-size: 1rem; }
+.review-history article { padding: 1rem 0; border-top: 1px solid #dce2d9; }
+.review-history .checking-controls { margin: 1rem 0; align-items: end; }
+.review-history select { display: block; margin-top: .4rem; }
+.review-batch { background: #edf3ea; padding: 1rem; border-radius: 10px; margin-bottom: .8rem; }
+@media (max-width: 600px) {
+  .checking-work section { padding: .8rem; }
+  .checking-work .checking-verdict { flex: 1; min-width: 115px; padding: .45rem; font-size: .9rem; }
+  .checking-work .review-tabs button { font-size: .8rem; padding: .5rem; }
+  .sheet-dialog .answer-sheet { min-width: 750px; }
+}

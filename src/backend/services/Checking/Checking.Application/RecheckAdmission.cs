@@ -19,7 +19,7 @@ public sealed class RecheckAdmission(IRecheckEligibility eligibility)
     {
         if (source.TournamentId != request.TournamentId || source.TeamId != request.TeamId || source.TaskId != request.TaskId
             || source.MaterialVersionId != request.MaterialVersionId || baseSolution != request.SolutionId
-            || baseKind != CheckKind.Initial || baseOutcome != request.BaseOutcome)
+            || baseKind != CheckKind.Initial || (request.ExpectedResultVersion == 1 && baseOutcome != request.BaseOutcome))
             return new("BasisMismatch");
         if (!await eligibility.HasReviewerScopeAsync(request.RequestedReviewerId, request.TournamentId, ct))
             return new("ReviewerScopeConflict");
