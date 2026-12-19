@@ -1,0 +1,27 @@
+services:
+  checking-db:
+    volumes: !override
+      - type: tmpfs
+        target: /var/lib/postgresql
+  results-db:
+    volumes: !override
+      - type: tmpfs
+        target: /var/lib/postgresql
+  appeals-db:
+    volumes: !override
+      - type: tmpfs
+        target: /var/lib/postgresql
+  rabbitmq:
+    ports: !reset []
+    volumes: !override
+      - type: tmpfs
+        target: /var/lib/rabbitmq
+      - ./rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ../../.local/rabbitmq-definitions.json:/etc/rabbitmq/definitions.json:ro
+  checking-api:
+    ports: !override ['127.0.0.1:5201:8080']
+  results-api:
+    ports: !override ['127.0.0.1:5202:8080']
+  appeals-api:
+    ports: !override ['127.0.0.1:5203:8080']
+volumes: !reset {}
