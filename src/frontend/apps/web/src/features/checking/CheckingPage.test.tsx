@@ -203,16 +203,41 @@ it('shows a scalable paper and keeps the statement hidden across automatic assig
   expect(calls).toEqual(['/api/v1/checking/checks/check0/complete', '/api/v1/checking/me/assignments/next']);
 });
 
+it('corrects the previous grade in place and keeps the current assignment', async () => {
+  const { fetcher } = await setup();
+  const changes: unknown[] = [];
+  fetcher.mockImplementation(async (url, init) => {
+    if (init.method === 'POST') { changes.push(JSON.parse(String(init.body))); return jsonResponse({ changed: 1 }); }
+    if (url.endsWith('/material')) return textResponse('Решение участника');
+    if (url.includes('/history?')) return jsonResponse([{
+      check: { checkId: 'old', kind: 'Initial', taskId: 'task', teamId: 'team', outcome: 'Incorrect' },
+      completedAt: '2026-10-23T04:00:00Z', reviewerId: 'subject-jury-a',
+    }]);
+    if (url.endsWith('/reviews')) return jsonResponse([{
+      checkId: 'old', publicationId: 'p', resultId: 'r', outcome: changes.length ? 'Correct' : 'Incorrect',
+    }]);
+    return jsonResponse([]);
+  });
+  fireEvent.click(screen.getByText('Предыдущая работа'));
+  const paper = await screen.findByText('Решение участника');
+  fireEvent.click(screen.getByText('Исправить на «Правильно»'));
+  expect(await screen.findByText('Исправить на «Неправильно»')).toBeEnabled();
+  expect(paper).toBeVisible();
+  expect(changes).toEqual([[{ resultId: 'r', publicationId: 'p', outcome: 'Correct' }]]);
+  fireEvent.click(screen.getByText('Текущая работа'));
+  expect(screen.getByText('Назначена вам')).toBeVisible();
+});
+
 it('previews only unprotected rows and sends exact publication versions after confirmation', async () => {
   const { fetcher } = await setup();
   const changes: unknown[] = [];
   fetcher.mockImplementation(async (url, init) => {
     if (init.method === 'POST') { changes.push(JSON.parse(String(init.body))); return jsonResponse({ changed: 1 }); }
-    if (url.includes('/history?')) return jsonResponse([1, 2, 3].map(id => ({
+    if (url.includes('/history?')) return jsonResponse([1, 2, 3, 4].map(id => ({
       check: { checkId: 'c' + id, kind: 'Initial', taskId: 'task', teamId: 'team' + id, outcome: 'Correct' },
       completedAt: '2026-10-23T04:00:00Z', reviewerId: 'other-reviewer',
     })));
-    if (url.endsWith('/reviews')) return jsonResponse([1, 2, 3].map(id => ({
+    if (url.endsWith('/reviews')) return jsonResponse([1, 2, 3, 4].map(id => ({
       checkId: 'c' + id, publicationId: 'p' + id, resultId: 'r' + id, outcome: id === 3 ? 'Incorrect' : 'Correct',
     })));
     if (url.endsWith('/review-corrections')) return jsonResponse(['r1']);
@@ -221,12 +246,19 @@ it('previews only unprotected rows and sends exact publication versions after co
   fireEvent.click(screen.getByText('История проверок'));
   expect(await screen.findByText(/Подана апелляция/)).toBeVisible();
   fireEvent.change(screen.getByLabelText('Оценка'), { target: { value: 'Correct' } });
-  expect(screen.getByText('Можно исправить 1 из 2')).toBeVisible();
+  expect(screen.getByText('Можно исправить 2 из 3')).toBeVisible();
+  fireEvent.click(screen.getByText('Изменить несколько оценок'));
+  fireEvent.click(screen.getByText('Поменять оценки на обратные'));
+  expect(screen.getByLabelText('Оценка')).toBeDisabled();
+  fireEvent.click(screen.getByText('Отмена'));
+  expect(screen.getByLabelText('Оценка')).toHaveValue('Correct');
+  fireEvent.click(screen.getByText('Изменить несколько оценок'));
   fireEvent.click(screen.getByText('Поменять оценки на обратные'));
   expect(changes).toHaveLength(0);
-  fireEvent.click(screen.getByText('Подтвердить исправление'));
+  fireEvent.click(screen.getByText('Сохранить оценки (2)'));
   await screen.findByText(/Исправлено оценок/);
-  expect(changes).toEqual([[{ resultId: 'r2', publicationId: 'p2', outcome: 'Incorrect' }]]);
+  expect(changes).toEqual([[{ resultId: 'r2', publicationId: 'p2', outcome: 'Incorrect' },
+    { resultId: 'r4', publicationId: 'p4', outcome: 'Incorrect' }]]);
 });
 
 it('requires explicit presence confirmation after five idle minutes without a visible countdown', async () => {

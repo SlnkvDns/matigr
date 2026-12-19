@@ -53,7 +53,7 @@
 
 .review-line, .review-tabs, .review-batch { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; justify-content: space-between; }
 .review-tabs { justify-content: flex-start; gap: .3rem; padding: .3rem; background: #eef1eb; border-radius: 12px; width: fit-content; }
-.checking-work .review-tabs button { background: transparent; border: 0; color: #43544a; font-weight: 600; }
+.checking-work .review-tabs button { background: transparent; border: 0; border-radius: 9px; font: inherit; color: #43544a; font-weight: 600; }
 .checking-work .review-tabs button[aria-pressed=true] { background: white; color: #194d36; box-shadow: 0 1px 5px #1638211f; }
 .review-line h2, .review-line p { margin: 0; }
 .review-meta { color: #59665f; font-size: .88rem; margin-top: .35rem; }
@@ -92,3 +92,17 @@
   .checking-work .review-tabs button { font-size: .8rem; padding: .5rem; }
   .sheet-dialog .answer-sheet { min-width: 750px; }
 }
+.review-history button, .review-history select {
+  font: inherit; border-radius: 8px; border: 1px solid #bdcbbf; background: white; color: #234c36;
+}
+.review-history button:hover:enabled { background: #eaf3ed; color: #18472e; }
+.review-history fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.review-history article:first-of-type { border: 0; padding-top: 0; }
+.review-history article:last-child { padding-bottom: 0; }
+.review-grade { padding: .35rem .7rem; border-radius: 20px; font-weight: 600; }
+.review-grade.Correct, .review-status { background: #eaf3ed; color: #18472e; }
+.review-grade.Incorrect { background: #fff0ec; color: #902c21; }
+.review-status { padding: .75rem; border-radius: 8px; margin: 0 0 1rem; }
+.review-batch summary { cursor: pointer; color: #205a41; font-weight: 600; }
+.review-batch details[open] .checking-actions { margin-top: .75rem; }
+.review-batch ul { max-height: 15rem; overflow: auto; line-height: 1.7; }

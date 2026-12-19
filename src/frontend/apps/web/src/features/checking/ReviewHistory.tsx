@@ -11,6 +11,7 @@ type Outcome = 'Correct' | 'Incorrect';
 type Entry = Checking['getReviewHistory']['responses'][200]['content']['application/json'][number];
 type Version = Results['getReviewVersions']['responses'][200]['content']['application/json'][number];
 type Row = Entry & { versions: Version[]; blocked: boolean; outcome: Outcome };
+type Edit = { changes: Change[]; key: string };
 type Change = { row: Row; outcome: Outcome };
 const label = (outcome: Outcome) => outcome === 'Correct' ? 'Правильно' : 'Неправильно';
 const time = (stamp: string) => new Date(stamp).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' });
@@ -35,14 +36,17 @@ function Archive({ row }: { row: Row }) {
   return <div className="checking-solution">
     {task && <p className="checking-answer"><strong>Правильный ответ</strong> {task.answer}</p>}
     {failed ? <p role="alert">Бланк недоступен.</p> : text === undefined ? 'Загрузка…' : <AnswerSheet paper={row.check} text={text}/>}
-    <p>Оценка при проверке · {author(row.reviewerId)} · {time(row.completedAt)} · {label(row.check.outcome!)}</p>
-    {row.versions.filter(v => v.correctedBy).map(v => <p key={v.publicationId}>
-      Исправление · {author(v.correctedBy!)} · {time(v.publishedAt)} · {label(v.outcome)}</p>)}
+    <details>
+      <summary>История оценки</summary>
+      <p>Оценка при проверке · {author(row.reviewerId)} · {time(row.completedAt)} · {label(row.check.outcome!)}</p>
+      {row.versions.filter(v => v.correctedBy).map(v => <p key={v.publicationId}>
+        Исправление · {author(v.correctedBy!)} · {time(v.publishedAt)} · {label(v.outcome)}</p>)}
+    </details>
   </div>;
 }
 
-export function ReviewHistory({ tournament, standings, previous, close }: {
-  tournament: string; standings?: Standings | undefined; previous: boolean; close: () => void;
+export function ReviewHistory({ tournament, standings, previous }: {
+  tournament: string; standings?: Standings | undefined; previous: boolean;
 }) {
   const { session, snapshot } = useSession();
   const [rows, setRows] = useState<Row[]>();
@@ -54,7 +58,10 @@ export function ReviewHistory({ tournament, standings, previous, close }: {
   const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [preview, setPreview] = useState<{ changes: Change[]; key: string }>();
+  const [preview, setPreview] = useState<Edit>();
+  const [retry, setRetry] = useState<Edit>();
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const gate = '/tournaments/' + tournament + '/review-corrections';
   useEffect(() => {
     const abort = new AbortController();
@@ -82,9 +89,13 @@ export function ReviewHistory({ tournament, standings, previous, close }: {
         });
         if (abort.signal.aborted) return;
         setRows(entries);
+        setRefreshing(false);
         if (entries.some(r => !r.blocked && !r.versions.length)) timer = window.setTimeout(read, 2000);
       } catch {
-        if (!abort.signal.aborted) setMessage('Не удалось загрузить историю. Обновите список.');
+        if (!abort.signal.aborted) {
+          setLoadFailed(true);
+          setMessage('Не удалось загрузить историю. Обновите список.');
+        }
       }
     }
     void read();
@@ -96,41 +107,52 @@ export function ReviewHistory({ tournament, standings, previous, close }: {
     : rows?.filter(r => (!task || task === r.check.taskId) && (!team || team === r.check.teamId)
       && (!reviewer || reviewer === r.reviewerId) && (!grade || grade === r.outcome));
   const eligible = shown?.filter(r => !r.blocked && r.versions.length) ?? [];
-  function plan(selected: Row[], outcome?: Outcome) {
+  function planBatch(selected: Row[], outcome?: Outcome) {
     const changes = selected.filter(row => row.outcome !== outcome).map(row => ({
       row, outcome: outcome ?? (row.outcome === 'Correct' ? 'Incorrect' : 'Correct') as Outcome,
     }));
     setMessage('');
     setPreview({ changes, key: crypto.randomUUID() });
   }
-  async function save() {
-    if (!preview || busy) return;
+  function refresh() {
+    setRetry(undefined);
+    setPreview(undefined);
+    setLoadFailed(false);
+    setRefreshing(true);
+    setReload(x => x + 1);
+  }
+  async function save(edit: Edit) {
+    if (busy) return;
     setBusy(true);
+    setRetry(undefined);
+    setMessage('');
     try {
-      await session.workspace().client('/api/v1/appeals').command(gate, preview.changes.map(({ row, outcome }) => ({
+      await session.workspace().client('/api/v1/appeals').command(gate, edit.changes.map(({ row, outcome }) => ({
         resultId: row.versions[0]!.resultId, publicationId: row.versions[0]!.publicationId, outcome,
-      })), { idempotencyKey: preview.key });
-      setMessage('Исправлено оценок: ' + preview.changes.length + '. Таблица обновлена.');
-      setRows(undefined); setPreview(undefined); setReload(x => x + 1);
+      })), { idempotencyKey: edit.key });
+      const first = edit.changes[0]!;
+      setMessage(edit.changes.length === 1
+        ? name(first.row) + ' · Оценка изменена на «' + label(first.outcome) + '».'
+        : 'Исправлено оценок: ' + edit.changes.length + '. Таблица обновлена.');
+      refresh();
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
-        setPreview(undefined); setRows(undefined); setReload(x => x + 1);
+        refresh();
         setMessage('Появилась апелляция или изменилась оценка. Проверьте обновлённый список.');
-      } else setMessage('Не удалось подтвердить сохранение. Повторите запрос или обновите список.');
+      } else {
+        setRetry(edit);
+        setMessage('Не удалось подтвердить сохранение. Повторите запрос или обновите список.');
+      }
     } finally { setBusy(false); }
   }
-  return <section className="review-history">
-    <div className="review-line"><h2>{previous ? 'Предыдущая проверка' : 'История проверок'}</h2>
-      <button disabled={busy} onClick={close}>К текущей работе</button></div>
-    {message && <p role="status">{message}</p>}
-    {preview ? <>
-      <h3>Подтвердите изменения · {preview.changes.length}</h3>
-      <p>Баллы и места всех команд будут пересчитаны.</p>
-      {preview.changes.map(({ row, outcome }) => <p key={row.check.checkId}>{name(row)} · {label(row.outcome)} → <strong>{label(outcome)}</strong></p>)}
-      <div className="checking-actions"><button className="review-primary" disabled={busy} onClick={() => void save()}>Подтвердить исправление</button>
-        <button disabled={busy} onClick={() => setPreview(undefined)}>Отмена</button></div>
-    </> : <>
-      <div className="checking-controls">{!previous && <>
+  const locked = loadFailed || busy || refreshing || !!retry;
+
+  return <section className="review-history" aria-label={previous ? 'Предыдущая работа' : 'История проверок'}>
+    {message && <p className="review-status" role="status">{message}</p>}
+    {retry && <button onClick={() => void save(retry)}>Повторить сохранение</button>}
+    {(retry || loadFailed) && <button onClick={() => { setMessage(''); refresh(); }}>Обновить историю</button>}
+    <fieldset disabled={locked || !!preview}>
+      {!previous && <div className="checking-controls">
         <label>Задача<select value={task} onChange={e => setTask(e.target.value)}><option value="">Все задачи</option>
           {standings?.tasks.map(t => <option key={t.taskId} value={t.taskId}>{t.name}</option>)}</select></label>
         <label>Команда<select value={team} onChange={e => setTeam(e.target.value)}><option value="">Все команды</option>
@@ -139,28 +161,46 @@ export function ReviewHistory({ tournament, standings, previous, close }: {
           {[...new Set(rows?.map(r => r.reviewerId))].map(id => <option key={id} value={id}>{author(id)}</option>)}</select></label>
         <label>Оценка<select value={grade} onChange={e => setGrade(e.target.value)}><option value="">Все оценки</option>
           <option value="Correct">Правильно</option><option value="Incorrect">Неправильно</option></select></label>
-      </>}
-      <button onClick={() => { setMessage(''); setReload(x => x + 1); }}>Обновить историю</button></div>
-      {!shown && !message && <p>Загрузка…</p>}
-      {shown?.length === 0 && <p>{previous ? 'У вас пока нет завершённых проверок.' : 'Проверок не найдено.'}</p>}
-      {!previous && !!shown?.length && <div className="review-batch">
+        {!loadFailed && !retry && <button onClick={() => { setMessage(''); refresh(); }}>Обновить историю</button>}
+      </div>}
+    </fieldset>
+    {!shown && !message && <p>Загрузка…</p>}
+    {shown?.length === 0 && <p>{previous ? 'У вас пока нет завершённых проверок.' : 'Проверок не найдено.'}</p>}
+    {!previous && !!shown?.length && <div className="review-batch">
+      {preview ? <div>
+        <strong>Работы для исправления ({preview.changes.length})</strong>
+        <ul>{preview.changes.map(({ row, outcome }) => <li key={row.check.checkId}>{name(row)} · {label(row.outcome)} → <strong>{label(outcome)}</strong></li>)}</ul>
+        <p>После сохранения баллы и места команд пересчитаются.</p>
+        <div className="checking-actions">
+          <button className="review-primary" disabled={locked} onClick={() => void save(preview)}>Сохранить оценки ({preview.changes.length})</button>
+          <button disabled={locked} onClick={() => setPreview(undefined)}>Отмена</button>
+        </div>
+      </div> : <>
         <strong>Можно исправить {eligible.length} из {shown.length}</strong>
         {eligible.length > 500 && <p>Выберите до 500 работ с помощью фильтров.</p>}
-        <div className="checking-actions">{(['Correct', 'Incorrect'] as const).map(value =>
-          <button key={value} disabled={eligible.length > 500 || !eligible.some(r => r.outcome !== value)} onClick={() => plan(eligible, value)}>Всем «{label(value)}»</button>)}
-          <button disabled={!eligible.length || eligible.length > 500} onClick={() => plan(eligible)}>Поменять оценки на обратные</button></div>
-        </div>}
-      {shown?.map(row => <article key={row.check.checkId}>
-        <div className="review-line"><div><strong>{name(row)}</strong> · {label(row.outcome)}
-          <div className="review-meta">{row.check.kind === 'Appeal' ? 'Перепроверка' : 'Первичная проверка'} · {author(row.reviewerId)} · {time(row.completedAt)}{row.versions.length > 1 && ' · Исправлено'}</div></div>
-          <div className="checking-actions">
-            {!previous && <button onClick={() => setExpanded(expanded === row.check.checkId ? '' : row.check.checkId)}>
-              {expanded === row.check.checkId ? 'Свернуть' : 'Бланк и изменения'}</button>}
-            {row.blocked ? <strong>Подана апелляция · правки закрыты</strong> : row.versions.length === 0 ? 'Публикация…' :
-              <button onClick={() => plan([row])}>Изменить на «{label(row.outcome === 'Correct' ? 'Incorrect' : 'Correct')}»</button>}
-          </div></div>
-        {(previous || expanded === row.check.checkId) && <Archive row={row}/>}
-      </article>)}
-    </>}
+        {eligible.length > 1 && eligible.length <= 500 && <details>
+          <summary>Изменить несколько оценок</summary>
+          <div className="checking-actions">{(['Correct', 'Incorrect'] as const).map(value =>
+            <button key={value} disabled={locked || !eligible.some(r => r.outcome !== value)}
+              onClick={() => planBatch(eligible, value)}>Всем «{label(value)}»</button>)}
+            <button disabled={locked} onClick={() => planBatch(eligible)}>Поменять оценки на обратные</button>
+          </div>
+        </details>}
+      </>}
+    </div>}
+    {shown?.map(row => <article key={row.check.checkId}>
+      <div className="review-line"><div><strong>{name(row)}</strong>
+        <div className="review-meta">{row.check.kind === 'Appeal' ? 'Перепроверка' : 'Первичная проверка'} · {author(row.reviewerId)} · {time(row.completedAt)}{row.versions.length > 1 && ' · Исправлено'}</div></div>
+        <div className="checking-actions">
+          <span className={'review-grade ' + row.outcome}>{label(row.outcome)}</span>
+          {!previous && <button aria-expanded={expanded === row.check.checkId} onClick={() => setExpanded(expanded === row.check.checkId ? '' : row.check.checkId)}>
+            {expanded === row.check.checkId ? 'Свернуть' : 'Показать бланк'}</button>}
+          {row.blocked ? <strong>Подана апелляция · правки закрыты</strong> : row.versions.length === 0 ? 'Публикация…' :
+            <button disabled={locked || !!preview} onClick={() => void save({
+              key: crypto.randomUUID(), changes: [{ row, outcome: row.outcome === 'Correct' ? 'Incorrect' : 'Correct' }],
+            })}>Исправить на «{label(row.outcome === 'Correct' ? 'Incorrect' : 'Correct')}»</button>}
+        </div></div>
+      {(previous || expanded === row.check.checkId) && <Archive row={row}/>}
+    </article>)}
   </section>;
 }

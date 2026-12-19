@@ -133,10 +133,9 @@ export function CheckingPage() {
       }}/>}
       <nav className="review-tabs" aria-label="Режим проверки">
         {(['work','previous','history'] as const).map((value, i) => <button key={value} disabled={commanding || !!pending}
-          aria-pressed={mode === value} onClick={() => setMode(value)}>{['Проверка', '← Предыдущая', 'История проверок'][i]}</button>)}
+          aria-pressed={mode === value} onClick={() => setMode(value)}>{['Текущая работа', 'Предыдущая работа', 'История проверок'][i]}</button>)}
       </nav>
-      {mode !== 'work' ? <ReviewHistory key={mode} tournament={tournament} standings={standings} previous={mode === 'previous'}
-        close={() => setMode('work')}/> : <>
+      {mode !== 'work' ? <ReviewHistory key={mode} tournament={tournament} standings={standings} previous={mode === 'previous'}/> : <>
       <div className="checking-controls">
         {profile!.tournamentIds.length > 1 && <label>Турнир <select value={tournament} disabled={busy || !!pending} onChange={e => setTournament(e.target.value)}>
           {profile!.tournamentIds.map(id => <option key={id} value={id}>{id}</option>)}
