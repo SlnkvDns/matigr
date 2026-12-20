@@ -15,9 +15,9 @@ const textResponse = (text: string) => new Response(text, { headers: { 'Content-
 function placeholder(taskNumber: number) {
   return textResponse(`Подготовленное принятое решение.\nКоманда: Альфа\nЗадача ${taskNumber}\nМатериал тестового профиля Matigr v1; доступен только назначенному жюри.\n`);
 }
-async function setup({ state = 'Assigned', lost = false, task = { tournamentId: 'tournament', taskId: 'task' },
+async function setup({ paged = false, state = 'Assigned', lost = false, task = { tournamentId: 'tournament', taskId: 'task' },
   readMaterial = () => textResponse('<script>escaped</script>'), waitForMaterial = true }: {
-  state?: string; lost?: boolean; task?: { tournamentId: string; taskId: string };
+  paged?: boolean; state?: string; lost?: boolean; task?: { tournamentId: string; taskId: string };
   readMaterial?: () => Response | Promise<Response>; waitForMaterial?: boolean;
 } = {}) {
   let assigned = true;
@@ -31,7 +31,7 @@ async function setup({ state = 'Assigned', lost = false, task = { tournamentId: 
       return jsonResponse({ state: 'Completed' });
     }
     if (url.endsWith('/material')) return readMaterial();
-    if (url.includes('/queues?')) return jsonResponse({ items: [], nextCursor: null });
+    if (url.includes('/queues?')) return jsonResponse({ items: [], nextCursor: paged ? 'next' : null });
     if (!assigned) return new Response(null, { status: 204 });
     return new Response(JSON.stringify(assignment), { headers: { 'Content-Type': 'application/json', ETag: '"2"' } });
   });
@@ -327,4 +327,18 @@ it('loads the next history page on demand and refreshes just the corrected check
   await screen.findByText('Исправить на «Правильно»');
   expect(screen.getByText('task · team-0')).toBeVisible();
   expect(reads.map(url => url.split('/').at(-1))).toEqual(['reviews?checkId=last', 'review-corrections?resultId=rlast']);
+});
+
+it('checks ownership on every queue page and reuses material only for the same assignment', async () => {
+  const { fetcher } = await setup({ paged: true });
+  fetcher.mockClear();
+  fireEvent.click(screen.getByText('Следующая страница'));
+  await screen.findByText('К началу очереди');
+  expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+    '/api/v1/checking/me/assignment', expect.stringContaining('/queues?')]);
+  expect(screen.getByLabelText('Материал решения')).toBeVisible();
+  fetcher.mockResolvedValueOnce(new Response(null, { status: 204 }));
+  fireEvent.click(screen.getByText('К началу очереди'));
+  await waitFor(() => expect(screen.queryByText('К началу очереди')).toBeNull());
+  expect(screen.queryByLabelText('Материал решения')).toBeNull();
 });

@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router';
 import { expect, it, vi } from 'vitest';
 import { AppealsPage } from './AppealsPage';
-import { readList, readView } from './appeals';
+import { readTeamViews, readList, readView } from './appeals';
 import { SessionProvider, PrivateSessionBoundary, useSession } from '../../shared/auth/SessionContext';
 import { credential, deferred, jsonResponse } from '../../shared/auth/test-support';
 
@@ -13,7 +13,7 @@ it('protected refresh preserves a newer Closed publication when the server later
   let old = false;
   setup(vi.fn(async url => {
     const d = old ? view() : { ...view(), state: 'Closed', version: '9007199254740993', finalPublicationId: 'final-publication' };
-    return jsonResponse(String(url).includes('/me?') ? { tournamentId: 't', items: [{ ...summary(), state: d.state, version: d.version }] } : d);
+    return jsonResponse(String(url).includes('/me/views?') ? { tournamentId: 't', items: [d] } : d);
   }));
   await screen.findByText('Итог перепроверки опубликован в результатах команды.'); old = true;
   fireEvent.click(screen.getByText('Обновить мои апелляции'));
@@ -38,7 +38,7 @@ it('completes a six-second initial read without cancelling it and keeps submissi
   try {
     await act(async () => {
       setup(vi.fn(async url => {
-        if (!String(url).includes('/me?')) return jsonResponse({});
+        if (!String(url).includes('/me/views?')) return jsonResponse({});
         reads++;
         await new Promise(resolve => setTimeout(resolve, 6000));
         return jsonResponse({ tournamentId: 't', items: [] });
@@ -62,7 +62,7 @@ it('double click sends one operation; uncertain response retries original body/k
   const uncertain = deferred<Response>(); let submitted = false; const posts: RequestInit[] = [];
   const fetcher = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === 'POST') { posts.push(init); if (posts.length === 1) return uncertain.promise; submitted = true; return jsonResponse(view(), 201); }
-    if (String(url).includes('/me?')) return jsonResponse({ tournamentId: 't', items: submitted ? [summary()] : [] });
+    if (String(url).includes('/me/views?')) return jsonResponse({ tournamentId: 't', items: submitted ? [view()] : [] });
     return jsonResponse(view());
   });
   setup(fetcher);
@@ -77,7 +77,7 @@ it('double click sends one operation; uncertain response retries original body/k
   expect(fetcher.mock.calls.every(([url]) => !String(url).includes('/checking') && !String(url).includes('/claim'))).toBe(true);
 });
 it('an existing appeal hides the form even when a new result version is selected', async () => {
-  const fetcher = vi.fn(async (url: RequestInfo | URL) => jsonResponse(String(url).includes('/me?') ? { tournamentId: 't', items: [summary()] } : view()));
+  const fetcher = vi.fn(async (url: RequestInfo | URL) => jsonResponse(String(url).includes('/me/views?') ? { tournamentId: 't', items: [view()] } : view()));
   setup(fetcher, '9007199254740993');
   await screen.findByText(/По каждой задаче можно обратиться один раз/);
   expect(screen.queryByRole('button', { name: 'Подать апелляцию' })).toBeNull();
@@ -96,7 +96,7 @@ it.each(['WindowClosed', 'ResultVersionConflict', 'AlreadyAppealed', 'ResultsUna
   const fetcher = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === 'POST') { duplicate = code === 'AlreadyAppealed'; return new Response(JSON.stringify({ type: 'about:blank', title: 'Error', status: code === 'ResultsUnavailable' ? 503 : 409,
       code, correlationId: 'safe-reference' }), { status: code === 'ResultsUnavailable' ? 503 : 409, headers: { 'Content-Type': 'application/problem+json' } }); }
-    return jsonResponse(String(url).includes('/me?') ? { tournamentId: 't', items: duplicate ? [summary()] : [] } : view());
+    return jsonResponse(String(url).includes('/me/views?') ? { tournamentId: 't', items: duplicate ? [view()] : [] } : view());
   });
   setup(fetcher); await waitFor(() => expect(screen.getByRole('button', { name: 'Подать апелляцию' })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: 'Подать апелляцию' })); await screen.findByRole('alert');
@@ -107,4 +107,17 @@ it.each(['WindowClosed', 'ResultVersionConflict', 'AlreadyAppealed', 'ResultsUna
 it('rejects foreign-team list and extra private fields in views', () => {
   expect(() => readList({ tournamentId: 't', items: [{ ...summary(), teamId: 'foreign' }] }, 't', 'team')).toThrow();
   expect(() => readView({ ...view(), capability: 'secret' }, 't')).toThrow();
+});
+
+it('loads ten team cards with a single private read and a compact public directory', async () => {
+  const items = Array.from({ length: 10 }, (_, i) => ({ ...view(), appealId: String(i), taskId: 'task' + i }));
+  const fetcher = vi.fn(async url => jsonResponse(String(url).endsWith('/labels')
+    ? { tournamentId: 't', teams: [], tasks: [] } : { tournamentId: 't', items }));
+  setup(fetcher);
+  await screen.findByText(/По каждой задаче можно обратиться один раз/);
+  expect(fetcher.mock.calls.map(([url]) => url).sort()).toEqual([
+    '/api/v1/appeals/me/views?tournamentId=t', '/api/v1/results/tournaments/t/labels',
+  ]);
+  expect(() => readTeamViews({ tournamentId: 't', items: [view(), view()] }, 't', 'team')).toThrow();
+  expect(() => readTeamViews({ tournamentId: 't', items }, 't', 'another')).toThrow();
 });

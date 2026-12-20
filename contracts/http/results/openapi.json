@@ -243,13 +243,27 @@
         }
       }
     },
+    "/api/v1/results/tournaments/{tournamentId}/labels": {
+      "get": {
+        "operationId": "getTournamentLabels",
+        "tags": ["Results"],
+        "security": [],
+        "description": "Public team and task names without scores or rankings.",
+        "parameters": [{ "$ref": "#/components/parameters/TournamentId" }],
+        "responses": {
+          "200": { "description": "Public tournament labels", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TournamentLabels" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/Unavailable" }
+        }
+      }
+    },
     "/api/v1/results/tournaments/{tournamentId}/standings": {
       "get": {
         "operationId": "getTournamentStandings",
         "tags": ["Results"],
         "security": [],
         "description": "Anonymous, consistent published snapshot. Pending cells have no score; Results owns totals and places. Response excludes material, reviewer, assignment, appeal history and private basis data.",
-        "parameters": [{ "$ref": "#/components/parameters/TournamentId" }, { "name": "If-None-Match", "in": "header", "required": false, "schema": { "type": "string" } }],
+        "parameters": [{ "$ref": "#/components/parameters/TournamentId" }, { "name": "Cache-Control", "in": "header", "required": false, "description": "A conditional request with max-age >= 1 permits reusing a matching version verified less than one second ago unless no-cache or no-store is set.", "schema": { "type": "string" } }, { "name": "If-None-Match", "in": "header", "required": false, "schema": { "type": "string" } }],
         "responses": {
           "200": {
             "description": "Current public standings snapshot",
@@ -343,6 +357,15 @@
         "properties": { "type": { "type": "string" }, "title": { "type": "string" }, "status": { "type": "integer" }, "code": { "type": "string", "minLength": 1 }, "correlationId": { "$ref": "#/components/schemas/OpaqueId" } }
       },
       "StandingTask": { "type": "object", "required": ["taskId", "name"], "additionalProperties": false, "properties": { "taskId": { "$ref": "#/components/schemas/OpaqueId" }, "name": { "type": "string", "minLength": 1 } } },
+      "TeamLabel": { "type": "object", "required": ["teamId", "name"], "additionalProperties": false, "properties": { "teamId": { "$ref": "#/components/schemas/OpaqueId" }, "name": { "type": "string", "minLength": 1 } } },
+      "TournamentLabels": {
+        "type": "object", "required": ["tournamentId", "tasks", "teams"], "additionalProperties": false,
+        "properties": {
+          "tournamentId": { "$ref": "#/components/schemas/OpaqueId" },
+          "tasks": { "type": "array", "items": { "$ref": "#/components/schemas/StandingTask" } },
+          "teams": { "type": "array", "items": { "$ref": "#/components/schemas/TeamLabel" } }
+        }
+      },
       "StandingCell": {
         "type": "object", "required": ["status"], "additionalProperties": false,
         "properties": { "status": { "enum": ["Pending", "Published"] }, "score": { "$ref": "#/components/schemas/Score" } },

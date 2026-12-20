@@ -223,6 +223,22 @@
         }
       }
     },
+    "/api/v1/appeals/me/views": {
+      "get": {
+        "operationId": "getMyAppealViews",
+        "tags": ["Appeals"],
+        "description": "Returns only appeals belonging to the team bound to the verified subject. No raw broker payloads, tokens or material are included.",
+        "x-permission": "Team subject; teamId comes from server-side identity",
+        "security": [{ "UserBearer": [] }],
+        "parameters": [{ "name": "tournamentId", "in": "query", "required": true, "schema": { "$ref": "#/components/schemas/OpaqueId" } }],
+        "responses": {
+          "200": { "description": "Full views for the authenticated team", "headers": { "Cache-Control": { "$ref": "#/components/headers/PrivateCache" } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AppealViews" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "503": { "$ref": "#/components/responses/Unavailable" }
+        }
+      }
+    },
     "/api/v1/appeals/tournaments/{tournamentId}": {
       "get": {
         "operationId": "getRegisteredAppeals",
@@ -329,6 +345,7 @@
       "EndFactRequest": { "type": "object", "required": ["factId"], "additionalProperties": false, "properties": { "factId": { "$ref": "#/components/schemas/OpaqueId" } } },
       "AppealSummary": { "type": "object", "required": ["appealId", "tournamentId", "teamId", "taskId", "state", "submittedAt", "version"], "additionalProperties": false, "properties": { "appealId": { "$ref": "#/components/schemas/OpaqueId" }, "tournamentId": { "$ref": "#/components/schemas/OpaqueId" }, "teamId": { "$ref": "#/components/schemas/OpaqueId" }, "taskId": { "$ref": "#/components/schemas/OpaqueId" }, "state": { "$ref": "#/components/schemas/AppealState" }, "submittedAt": { "type": "string", "format": "date-time", "pattern": "Z$" }, "version": { "$ref": "#/components/schemas/PositiveVersion" } } },
       "AppealList": { "type": "object", "required": ["tournamentId", "items"], "additionalProperties": false, "properties": { "tournamentId": { "$ref": "#/components/schemas/OpaqueId" }, "items": { "type": "array", "items": { "$ref": "#/components/schemas/AppealSummary" } } } },
+      "AppealViews": { "type": "object", "required": ["tournamentId", "items"], "additionalProperties": false, "properties": { "tournamentId": { "$ref": "#/components/schemas/OpaqueId" }, "items": { "type": "array", "items": { "$ref": "#/components/schemas/AppealView" } } } },
       "AppealQueue": { "type": "object", "required": ["tournamentId", "items"], "additionalProperties": false, "properties": { "tournamentId": { "$ref": "#/components/schemas/OpaqueId" }, "items": { "type": "array", "maxItems": 50, "items": { "$ref": "#/components/schemas/AppealSummary" } }, "nextCursor": { "type": "string", "minLength": 1, "maxLength": 256 } } },
       "AppealView": { "type": "object", "required": ["appealId", "tournamentId", "teamId", "taskId", "state", "version", "resultId", "resultVersion", "baseCheckId", "basePublicationId", "baseOutcome", "submittedAt"], "additionalProperties": false, "properties": { "appealId": { "$ref": "#/components/schemas/OpaqueId" }, "tournamentId": { "$ref": "#/components/schemas/OpaqueId" }, "teamId": { "$ref": "#/components/schemas/OpaqueId" }, "taskId": { "$ref": "#/components/schemas/OpaqueId" }, "state": { "$ref": "#/components/schemas/AppealState" }, "version": { "$ref": "#/components/schemas/PositiveVersion" }, "resultId": { "$ref": "#/components/schemas/OpaqueId" }, "resultVersion": { "$ref": "#/components/schemas/PositiveVersion" }, "baseCheckId": { "$ref": "#/components/schemas/OpaqueId" }, "basePublicationId": { "$ref": "#/components/schemas/OpaqueId" }, "reviewState": { "type": "string", "enum": ["SeniorQueued", "SeniorAssigned"], "description": "Private progress only while AwaitingSeniorReview; never assignment authority." }, "finalPublicationId": { "$ref": "#/components/schemas/OpaqueId", "description": "Present only after a validated Applied receipt closes the Appeal." }, "baseOutcome": { "$ref": "#/components/schemas/Outcome" }, "submittedAt": { "type": "string", "format": "date-time", "pattern": "Z$" }, "recheckRequestId": { "$ref": "#/components/schemas/OpaqueId" }, "checkId": { "$ref": "#/components/schemas/OpaqueId" } } },
       "ClaimAccepted": { "type": "object", "required": ["appealId", "state", "version"], "additionalProperties": false, "properties": { "appealId": { "$ref": "#/components/schemas/OpaqueId" }, "state": { "const": "AcceptedAwaitingRecheck" }, "version": { "$ref": "#/components/schemas/PositiveVersion" } } },

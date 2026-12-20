@@ -15,6 +15,7 @@ public static class AppealsInfrastructureRegistration
         services.AddSingleton<IAppealsReadiness>(provider => new AppealsReadiness(
             configuration.GetConnectionString("Appeals")
                 ?? throw new InvalidOperationException("Appeals connection string is required."), provider.GetServices<Matigr.Transport.TransportHealth>().ToArray()));
+        services.AddHostedService<AppealStateSampler>();
         services.AddScoped<AppealsFixtureWindowSeeder>();
         services.AddScoped<IManualEnd, ManualEnd>();
         services.AddScoped<IAppealWork, AppealWork>();

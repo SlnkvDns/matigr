@@ -13,7 +13,7 @@ internal sealed class AppealWork(AppealsDbContext db) : IAppealWork
     private static bool Jury(AppealActor actor, Guid tournament) => actor.Has("Jury", tournament) || actor.Has("Senior", tournament);
     private static bool Visible(AppealActor actor, AppealRow row) => Jury(actor, row.TournamentId)
         || actor.Has("Team", row.TournamentId) && actor.TeamId == row.TeamId;
-    public async Task<AppealReply> ListAsync(AppealActor actor, Guid tournament, bool own, CancellationToken ct, string? cursor = null)
+    public async Task<AppealReply> ListAsync(AppealActor actor, Guid tournament, bool own, CancellationToken ct, string? cursor = null, bool details = false)
     {
         if (own ? !actor.Has("Team", tournament) || actor.TeamId is null : !Jury(actor, tournament)) throw new AppealOperationException(403, "Forbidden");
         var source = db.Appeals.AsQueryable();
@@ -30,6 +30,11 @@ internal sealed class AppealWork(AppealsDbContext db) : IAppealWork
         query = own ? query.Where(x => x.TeamId == actor.TeamId) : query.Where(x => x.State == "Registered");
         query = query.OrderBy(x => x.SubmittedAt).ThenBy(x => x.AppealId);
         var rows = await (own ? query : query.Take(QueuePageSize + 1)).ToListAsync(ct);
+        if (own && details)
+        {
+            var views = rows.Select(row => AppealStorage.ViewFields(AppealStorage.Read(row)));
+            return new(200, JsonSerializer.Serialize(new { tournamentId = tournament.ToString("D"), items = views }, AppealStorage.Json));
+        }
         var page = own ? rows : rows.Take(QueuePageSize);
         var items = page.Select(x => new {
             appealId = x.AppealId.ToString("D"), tournamentId = x.TournamentId.ToString("D"), teamId = x.TeamId.ToString("D"), taskId = x.TaskId.ToString("D"),

@@ -5,9 +5,9 @@ import { useSession } from '../../shared/auth/SessionContext';
 import { tournamentLocation } from '../../shared/tournament';
 import { ApiProblemNotice } from '../../shared/ui/ApiProblemNotice';
 import { Page } from '../../shared/ui/Page';
-import { exactVersion, readList, readView, reviewLabel, scheduleAppealRefresh, taskName } from './appeals';
+import { exactVersion, readTeamViews, readView, reviewLabel, scheduleAppealRefresh, taskName } from './appeals';
 import type { AppealView } from './appeals';
-import type { Standings } from '../results/standings';
+import type { TournamentLabels } from '../results/standings';
 import { useStandingsLabels } from '../results/useStandingsLabels';
 import { JuryAppeals } from './JuryAppeals';
 import './appeals.css';
@@ -23,7 +23,7 @@ export function AppealsPage() {
       : jury ? <JuryAppeals tournament={tournament} standings={names} /> : <p>Для подачи апелляции войдите как команда.</p>}
   </Page>;
 }
-function TeamAppeals({ tournament, standings }: { tournament: string; standings: Standings | undefined }) {
+function TeamAppeals({ tournament, standings }: { tournament: string; standings: TournamentLabels | undefined }) {
   const { session, snapshot } = useSession(); const team = snapshot.profile!.teamId!;
   const [query] = useSearchParams(); const resultId = query.get('resultId') ?? ''; const version = query.get('expectedResultVersion') ?? '';
   const [existing, setExisting] = useState<AppealView>();
@@ -45,16 +45,8 @@ function TeamAppeals({ tournament, standings }: { tournament: string; standings:
     setLoading(true); if (!preserveError) setError(undefined);
     try {
       const client = session.workspace().client('/api/v1/appeals');
-      const response = await client.get<unknown>(`/me?${new URLSearchParams({ tournamentId: tournament })}`, { signal: abort.signal });
-      const list = readList(response.data, tournament, team);
-      const details = await Promise.all(list.map(async ({ appealId, version }) => {
-        const known = latest.current.get(appealId);
-        if (known && BigInt(known.version) >= BigInt(version)) return known;
-        const response = await client.get<unknown>(`/${encodeURIComponent(appealId)}`, { signal: abort.signal });
-        const view = readView(response.data, tournament);
-        if (view.appealId !== appealId || view.teamId !== team) throw new ApiProtocolError();
-        return view;
-      }));
+      const response = await client.get<unknown>(`/me/views?${new URLSearchParams({ tournamentId: tournament })}`, { signal: abort.signal });
+      const details = readTeamViews(response.data, tournament, team);
       if (generation !== sequence.current || abort.signal.aborted) return;
       for (const detail of details) {
         const old = latest.current.get(detail.appealId);

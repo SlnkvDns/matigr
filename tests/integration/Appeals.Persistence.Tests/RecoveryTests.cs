@@ -5,6 +5,18 @@ namespace Appeals.Persistence.Tests;
 public partial class StorageTests
 {
     [Fact]
+    public async Task Readiness_does_not_wait_for_appeal_statistics()
+    {
+        await using var db = fixture.Open();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlRawAsync("LOCK TABLE appeals IN ACCESS EXCLUSIVE MODE");
+        var probe = new AppealsReadiness(fixture.Connection);
+        // Keep the lock until the probe has returned. A state count would block here.
+        var health = await probe.ProbeAsync(default).WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.True(health.Ready);
+    }
+
+    [Fact]
     public async Task Readiness_requires_both_independent_consumers_and_database()
     {
         var first = new TransportHealth { Connected = true }; var second = new TransportHealth { Connected = false };

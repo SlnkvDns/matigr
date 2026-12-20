@@ -50,6 +50,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/appeals/me/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns only appeals belonging to the team bound to the verified subject. No raw broker payloads, tokens or material are included. */
+        get: operations["getMyAppealViews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/appeals/tournaments/{tournamentId}": {
         parameters: {
             query?: never;
@@ -189,6 +206,10 @@ export interface components {
         AppealList: {
             tournamentId: components["schemas"]["OpaqueId"];
             items: components["schemas"]["AppealSummary"][];
+        };
+        AppealViews: {
+            tournamentId: components["schemas"]["OpaqueId"];
+            items: components["schemas"]["AppealView"][];
         };
         AppealQueue: {
             tournamentId: components["schemas"]["OpaqueId"];
@@ -489,6 +510,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppealList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getMyAppealViews: {
+        parameters: {
+            query: {
+                tournamentId: components["schemas"]["OpaqueId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Full views for the authenticated team */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["PrivateCache"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppealViews"];
                 };
             };
             401: components["responses"]["Unauthorized"];

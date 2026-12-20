@@ -57,6 +57,7 @@ resultId/checkId/reviewerId — стабильные внешние ID без м
 | Метод и путь | Вход и права | Ответ |
 | --- | --- | --- |
 | POST `/api/v1/appeals` | Team subject; Idempotency-Key; resultId/expectedResultVersion. teamId берётся из удостоверения/проверяется по базе Results | 201 Registered + Location/ETag; повтор успешного ключа возвращает сохранённый ответ даже после конца; 409 AlreadyAppealed/WindowClosed/ResultVersionConflict; 503 если Results недоступен |
+| GET `/api/v1/appeals/me/views?tournamentId=…` | Команда из удостоверения | Все собственные карточки AppealView одним запросом в пределах турнира |
 | GET `/api/v1/appeals/me?tournamentId=…` | Команда | Только свои апелляции и состояния; без служебного payload/token |
 | GET `/api/v1/appeals/tournaments/{tournamentId}?state=Registered` | Жюри в scope | Очередь поданных апелляций до принятия, минимальная база/статус/ETag. Допустимые фильтры явно перечислить в OpenAPI |
 | GET `/api/v1/appeals/{appealId}` | Своя команда либо уполномоченный жюри | Снимок процесса + ETag; публичного доступа нет |

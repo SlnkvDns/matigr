@@ -41,7 +41,7 @@ export class StandingsController {
   constructor(readonly tournament: string,
     private readonly read: (signal: AbortSignal, currentVersion?: string) => Promise<unknown> = async (signal, currentVersion) => {
       const response = await createHttpClient('/api/v1/results').get<unknown>(`/tournaments/${encodeURIComponent(tournament)}/standings`, {
-        signal, ...(currentVersion === undefined ? {} : { ifNoneMatch: `"${currentVersion}"` }),
+        signal, ...(currentVersion === undefined ? {} : { maxAgeSeconds: 1, ifNoneMatch: `"${currentVersion}"` }),
       });
       return response.data;
     },

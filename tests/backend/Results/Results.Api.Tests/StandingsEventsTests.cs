@@ -14,9 +14,13 @@ public class StandingsEventsTests
     {
         public long Version = 9007199254740993L;
         public int Builds;
+        public int VersionReads;
         public TaskCompletionSource BuildStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource ReleaseBuild { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public Task<string> CurrentAsync(Guid tournament, CancellationToken ct) => Task.FromResult(Version.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        public Task<string> CurrentAsync(Guid tournament, CancellationToken ct) {
+            Interlocked.Increment(ref VersionReads);
+            return Task.FromResult(Version.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
         public async Task<StandingsSnapshot> StandingsAsync(Guid tournament, CancellationToken ct)
         {
             Interlocked.Increment(ref Builds);
@@ -59,6 +63,13 @@ public class StandingsEventsTests
         using var unchanged = await client.SendAsync(conditional, stop.Token);
         Assert.Equal(HttpStatusCode.NotModified, unchanged.StatusCode);
         Assert.Empty(await unchanged.Content.ReadAsByteArrayAsync(stop.Token));
+        var reads = source.VersionReads;
+        using var cached = new HttpRequestMessage(HttpMethod.Get, path);
+        cached.Headers.TryAddWithoutValidation("If-None-Match", "W/\"9007199254740993\"");
+        cached.Headers.CacheControl = new() { MaxAge = TimeSpan.FromSeconds(1) };
+        using var hit = await client.SendAsync(cached, stop.Token);
+        Assert.Equal(HttpStatusCode.NotModified, hit.StatusCode);
+        Assert.Equal(reads, source.VersionReads);
         source.Version++;
         using var staleTag = new HttpRequestMessage(HttpMethod.Get, path);
         staleTag.Headers.TryAddWithoutValidation("If-None-Match", "\"9007199254740993\"");

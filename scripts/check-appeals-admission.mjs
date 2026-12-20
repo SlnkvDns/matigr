@@ -33,6 +33,10 @@ assert.equal(first.state, 'Registered'); assert.equal(first.version, '1'); asser
 assert.equal(race[success].headers.get('ETag'), '"1"'); assert.equal(race[success].headers.get('Location'), `/api/v1/appeals/${first.appealId}`);
 assert.equal((await call(auth, '', { ...body, expectedResultVersion: '999' }, key)).status, 409);
 assert.equal((await call(foreign, `/${first.appealId}`)).status, 404);
+const views = `/me/views?tournamentId=${tournament}`;
+assert.deepEqual(await (await call(auth, views)).json(), { tournamentId: tournament, items: [first] });
+assert.deepEqual(await (await call(foreign, views)).json(), { tournamentId: tournament, items: [] });
+assert.equal((await call(jury, views)).status, 403);
 const queue = await (await call(jury, `/tournaments/${tournament}?state=Registered`)).json();
 assert.ok(queue.items.some(a => a.appealId === first.appealId));
 try {

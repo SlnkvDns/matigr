@@ -14,7 +14,8 @@ internal static class AppealStorage
     internal static string Number(long value) => value.ToString(CultureInfo.InvariantCulture);
     internal static string Stamp(DateTimeOffset value) => value.UtcDateTime.ToString("O", CultureInfo.InvariantCulture);
     internal static Appeal Read(AppealRow row) => JsonSerializer.Deserialize<Appeal>(row.Snapshot, Json) ?? throw new InvalidOperationException("Invalid stored Appeal.");
-    internal static string View(Appeal a)
+    internal static string View(Appeal a) => JsonSerializer.Serialize(ViewFields(a), Json);
+    internal static Dictionary<string, object> ViewFields(Appeal a)
     {
         var b = a.Basis;
         var view = new Dictionary<string, object> { ["appealId"] = a.AppealId.ToString("D"), ["tournamentId"] = b.TournamentId.ToString("D"),
@@ -25,7 +26,7 @@ internal static class AppealStorage
         if ((a.Progress?.CheckId ?? a.Receipt?.EvaluationId ?? a.Rejection?.EvaluationId) is { } check) view["checkId"] = check.ToString("D");
         if (a.Receipt is { } receipt) view["finalPublicationId"] = receipt.PublicationId.ToString("D");
         if (a.State == AppealState.AwaitingSeniorReview) view["reviewState"] = a.Progress?.AssignmentId is null ? "SeniorQueued" : "SeniorAssigned";
-        return JsonSerializer.Serialize(view, Json);
+        return view;
     }
     internal static void Update(AppealRow row, Appeal a)
     {

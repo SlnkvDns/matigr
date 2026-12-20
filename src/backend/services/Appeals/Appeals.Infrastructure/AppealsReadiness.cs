@@ -16,11 +16,6 @@ public sealed class AppealsReadiness(string connectionString, IReadOnlyCollectio
             await connection.OpenAsync(timeout.Token);
             await using var command = new NpgsqlCommand("SELECT 1", connection);
             database = (int?)await command.ExecuteScalarAsync(timeout.Token) == 1;
-            await using var states = new NpgsqlCommand("SELECT state,count(*) FROM appeals GROUP BY state", connection);
-            await using var reader = await states.ExecuteReaderAsync(timeout.Token);
-            var counts = new Dictionary<string, long>();
-            while (await reader.ReadAsync(timeout.Token)) counts[reader.GetString(0)] = reader.GetInt64(1);
-            AppealsMetrics.Counts(counts);
         }
         catch (Exception e) when (e is NpgsqlException or OperationCanceledException) { }
 

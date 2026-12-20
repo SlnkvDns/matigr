@@ -11,6 +11,7 @@ test('Appeals OpenAPI exposes only approved user flows, local end fact and healt
   assert.deepEqual(new Set(operations.map(o => `${o.method} ${o.path}`)), new Set([
     'get /api/v1/appeals/tournaments/{tournamentId}/review-corrections',
     'post /api/v1/appeals/tournaments/{tournamentId}/review-corrections',
+    'get /api/v1/appeals/me/views',
     'post /api/v1/appeals', 'get /api/v1/appeals/me', 'get /api/v1/appeals/tournaments/{tournamentId}',
     'get /api/v1/appeals/{appealId}', 'post /api/v1/appeals/{appealId}/claim',
     'post /dev/v1/tournaments/{tournamentId}/end-facts', 'get /health/live', 'get /health/ready',

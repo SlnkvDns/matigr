@@ -32,6 +32,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/results/tournaments/{tournamentId}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Public team and task names without scores or rankings. */
+        get: operations["getTournamentLabels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/results/tournaments/{tournamentId}/standings": {
         parameters: {
             query?: never;
@@ -154,6 +171,15 @@ export interface components {
         StandingTask: {
             taskId: components["schemas"]["OpaqueId"];
             name: string;
+        };
+        TeamLabel: {
+            teamId: components["schemas"]["OpaqueId"];
+            name: string;
+        };
+        TournamentLabels: {
+            tournamentId: components["schemas"]["OpaqueId"];
+            tasks: components["schemas"]["StandingTask"][];
+            teams: components["schemas"]["TeamLabel"][];
         };
         StandingCell: {
             /** @enum {unknown} */
@@ -383,10 +409,36 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    getTournamentLabels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tournamentId: components["parameters"]["TournamentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Public tournament labels */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentLabels"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     getTournamentStandings: {
         parameters: {
             query?: never;
             header?: {
+                /** @description A conditional request with max-age >= 1 permits reusing a matching version verified less than one second ago unless no-cache or no-store is set. */
+                "Cache-Control"?: string;
                 "If-None-Match"?: string;
             };
             path: {

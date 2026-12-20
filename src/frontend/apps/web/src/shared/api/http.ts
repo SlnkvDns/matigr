@@ -6,6 +6,7 @@ interface RequestOptions {
   accessToken?: string;
   signal?: AbortSignal;
   ifNoneMatch?: string;
+  maxAgeSeconds?: number;
 }
 
 interface PostOptions extends RequestOptions {
@@ -81,6 +82,8 @@ export function createHttpClient(basePath: ApiBasePath, fetchImpl: typeof fetch 
     }
     if (options.ifMatch !== undefined) headers.set('If-Match', options.ifMatch);
     if (method === 'GET' && options.ifNoneMatch !== undefined) headers.set('If-None-Match', options.ifNoneMatch);
+    if (method === 'GET' && options.ifNoneMatch && options.maxAgeSeconds !== undefined)
+      headers.set('Cache-Control', `max-age=${options.maxAgeSeconds}`);
     const init: RequestInit = { method, headers, credentials: 'omit', cache: 'no-store', redirect: 'error' };
     if (body !== undefined) {
       headers.set('Content-Type', 'application/json');

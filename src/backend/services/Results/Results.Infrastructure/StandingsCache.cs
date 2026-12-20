@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using System.Threading.Channels;
@@ -20,12 +21,31 @@ public sealed class StandingsCache(IServiceScopeFactory scopes, IHostApplication
         internal readonly SemaphoreSlim Build = new(1);
         internal readonly HashSet<ChannelWriter<CachedStandings>> Subscribers = [];
         internal CachedStandings? Current;
+        internal long VerifiedAt;
+        internal long NotifiedVersion;
+    }
+
+    // Only conditional clients explicitly accepting a bounded age can skip validation.
+    // A hit never extends the deadline. Notifications invalidate even without subscribers.
+    public CachedStandings? RecentlyVerified(Guid tournament)
+    {
+        if (!entries.TryGetValue(tournament, out var entry)) return null;
+        lock (entry.Subscribers)
+        {
+            return entry.Current is { } current && current.Version >= entry.NotifiedVersion
+                && entry.VerifiedAt != 0 && Stopwatch.GetElapsedTime(entry.VerifiedAt) < TimeSpan.FromSeconds(1)
+                ? current : null;
+        }
     }
 
     public async Task<CachedStandings> ReadAsync(Guid tournament, CancellationToken ct)
     {
+        var started = Stopwatch.GetTimestamp();
         var version = await ReadVersionAsync(tournament, ct);
-        return await RefreshAsync(tournament, entries.GetOrAdd(tournament, _ => new()), version, ct);
+        var entry = entries.GetOrAdd(tournament, _ => new());
+        var result = await RefreshAsync(tournament, entry, version, ct);
+        lock (entry.Subscribers) entry.VerifiedAt = Math.Max(entry.VerifiedAt, started);
+        return result;
     }
 
     public async Task<Subscription> SubscribeAsync(Guid tournament, CancellationToken ct)
@@ -57,7 +77,12 @@ public sealed class StandingsCache(IServiceScopeFactory scopes, IHostApplication
 
     internal async Task RefreshSubscribersAsync(Guid tournament, long version, CancellationToken ct)
     {
-        if (!entries.TryGetValue(tournament, out var entry) || !HasSubscribers(entry)) return;
+        if (!entries.TryGetValue(tournament, out var entry)) return;
+        lock (entry.Subscribers)
+        {
+            entry.NotifiedVersion = Math.Max(entry.NotifiedVersion, version);
+            if (entry.Subscribers.Count == 0) return;
+        }
         await RefreshAsync(tournament, entry, version, ct);
     }
 

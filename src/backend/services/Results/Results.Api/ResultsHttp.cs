@@ -28,13 +28,26 @@ public static class ResultsHttp
             if (await ResultsIdentity.Verify(context, config, true) is null) return Problem(context, 401, "Unauthorized");
             return HttpResults.Ok(new { changed = await reviews.CorrectAsync(batch, ct) });
         }));
+        app.MapGet("/api/v1/results/tournaments/{tournamentId}/labels", (string tournamentId, HttpContext context,
+            ResultsDbContext db, CancellationToken ct) => Guard(context, async () => {
+            if (!Guid.TryParse(tournamentId, out var tournament)) return Problem(context, 404, "TournamentNotFound");
+            var labels = await TournamentLabels.ReadAsync(db, tournament, ct);
+            return HttpResults.Ok(labels);
+        }));
         app.MapGet("/api/v1/results/tournaments/{tournamentId}/standings", (string tournamentId, HttpContext context, StandingsCache cache, CancellationToken ct) => Guard(context, async () => {
             if (!Guid.TryParse(tournamentId, out var tournament)) return Problem(context, 404, "TournamentNotFound");
-            var view = await cache.ReadAsync(tournament, ct);
+            var headers = context.Request.GetTypedHeaders();
+            var validators = headers.IfNoneMatch;
+            bool Matches(EntityTagHeaderValue value) => validators.Any(candidate => candidate == EntityTagHeaderValue.Any
+                || candidate.Compare(value, useStrongComparison: false));
+            var recent = validators.Count > 0 && headers.CacheControl is { NoCache: false, NoStore: false, MaxAge: { } age }
+                && age >= TimeSpan.FromSeconds(1) ? cache.RecentlyVerified(tournament) : null;
+            var view = recent is not null && Matches(new EntityTagHeaderValue(FormattableString.Invariant($"\"{recent.Version}\"")))
+                ? recent : await cache.ReadAsync(tournament, ct);
             var tag = new EntityTagHeaderValue(FormattableString.Invariant($"\"{view.Version}\""));
             context.Response.GetTypedHeaders().ETag = tag;
             context.Response.Headers.CacheControl = "public, max-age=0, must-revalidate";
-            if (context.Request.GetTypedHeaders().IfNoneMatch.Any(candidate => candidate == EntityTagHeaderValue.Any || candidate.Compare(tag, useStrongComparison: false)))
+            if (Matches(tag))
                 return HttpResults.StatusCode(StatusCodes.Status304NotModified);
             return HttpResults.Bytes(view.Json, "application/json");
         }));

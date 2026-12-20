@@ -48,7 +48,7 @@ export function CheckingPage() {
   const channel = useRef<BroadcastChannel | undefined>(undefined);
   useEffect(() => { if (!tournament && profile?.tournamentIds[0]) setTournament(profile.tournamentIds[0]); }, [profile, tournament]);
 
-  async function load(cursor?: string) {
+  async function load(cursor?: string, paging = false) {
     const revision = ++sequence.current;
     abort.current?.abort(); const cancellation = new AbortController(); abort.current = cancellation;
     const isCurrent = () => active.current && !cancellation.signal.aborted && revision === sequence.current;
@@ -59,7 +59,12 @@ export function CheckingPage() {
       const available = await client.get<Queue>(`/queues?${new URLSearchParams({ tournamentId: tournament, queue, ...(cursor ? { cursor } : {}) })}`, { signal: cancellation.signal });
       if (!isCurrent()) return;
       setCurrent(assignment.data); setEtag(assignment.etag ?? undefined); setPage(available.data); setPageCursor(cursor); setLoaded(true);
-      if (assignment.data) {
+      if (paging && assignment.data && current && material?.status === 'ready'
+        && assignment.data.assignmentId === current.assignmentId && assignment.data.check.checkId === current.check.checkId
+        && assignment.data.check.tournamentId === current.check.tournamentId && assignment.data.check.version === current.check.version
+        && assignment.data.capability === current.capability && etag && assignment.etag === etag) {
+        setMaterial(material);
+      } else if (assignment.data) {
         void client.text(`/checks/${encodeURIComponent(assignment.data.check.checkId)}/material`, { signal: cancellation.signal })
           .then(({ data }) => {
             if (data === undefined) throw new ApiProtocolError();
@@ -204,8 +209,8 @@ export function CheckingPage() {
           {standings?.tasks.find(task => task.taskId === item.taskId)?.name ?? `Задача ${item.taskId}`} · {standings?.teams.find(team => team.teamId === item.teamId)?.name ?? item.teamId}
         </li>)}</ul>
         {page?.items.length === 0 && <p>Очередь пуста.</p>}
-        {pageCursor && <button disabled={busy || !!pending} onClick={() => void load()}>К началу очереди</button>}
-        {page?.nextCursor && <button disabled={busy || !!pending} onClick={() => void load(page.nextCursor!)}>Следующая страница</button>}
+        {pageCursor && <button disabled={busy || !!pending} onClick={() => void load(undefined, true)}>К началу очереди</button>}
+        {page?.nextCursor && <button disabled={busy || !!pending} onClick={() => void load(page.nextCursor!, true)}>Следующая страница</button>}
 
       </section></> }
     </div>}

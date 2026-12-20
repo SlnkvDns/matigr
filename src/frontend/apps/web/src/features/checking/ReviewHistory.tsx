@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSession } from '../../shared/auth/SessionContext';
 import type { operations as Checking } from '../../shared/api/generated/checking';
 import type { operations as Results } from '../../shared/api/generated/results';
-import type { Standings } from '../results/standings';
+import type { TournamentLabels } from '../results/standings';
 import { demoTask } from './demoTasks';
 import { AnswerSheet } from './AnswerSheet';
 import { ApiError } from '../../shared/api/http';
@@ -77,7 +77,7 @@ async function loadGrades(session: ReturnType<typeof useSession>['session'], tou
 }
 
 export function ReviewHistory({ tournament, standings, previous, onReturn }: {
-  tournament: string; standings?: Standings | undefined; previous: boolean; onReturn: (message?: string) => void;
+  tournament: string; standings?: TournamentLabels | undefined; previous: boolean; onReturn: (message?: string) => void;
 }) {
   const { session } = useSession();
   const [before, setBefore] = useState('');

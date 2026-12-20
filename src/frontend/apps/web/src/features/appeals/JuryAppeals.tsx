@@ -7,11 +7,11 @@ import { tournamentLocation } from '../../shared/tournament';
 import { ApiProblemNotice } from '../../shared/ui/ApiProblemNotice';
 import { appealName, exactVersion, readQueue, readView, reviewLabel, scheduleAppealRefresh, states } from './appeals';
 import type { AppealSummary, AppealView } from './appeals';
-import type { Standings } from '../results/standings';
+import type { TournamentLabels } from '../results/standings';
 
 const submittedAt = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 
-export function JuryAppeals({ tournament, standings }: { tournament: string; standings?: Standings | undefined }) {
+export function JuryAppeals({ tournament, standings }: { tournament: string; standings?: TournamentLabels | undefined }) {
   const [query] = useSearchParams();
   const checkingLocation = tournamentLocation('/checking', query.get('tournamentId'));
   const { session, snapshot } = useSession();

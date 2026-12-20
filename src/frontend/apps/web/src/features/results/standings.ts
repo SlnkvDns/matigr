@@ -5,6 +5,15 @@ const exact = (v: unknown): v is string => typeof v === 'string' && /^(0|[1-9][0
 const record = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
 const fields = (v: Record<string, unknown>, names: string[]) => Object.keys(v).every(x => names.includes(x));
+export type TournamentLabels = components['schemas']['TournamentLabels'];
+export function readLabels(value: unknown, tournament: string): TournamentLabels {
+  const valid = (items: unknown, key: string) => Array.isArray(items)
+    && items.every(item => record(item) && fields(item, [key, 'name']) && text(item[key]) && text(item.name))
+    && new Set(items.map(item => item[key])).size === items.length;
+  if (!record(value) || !fields(value, ['tournamentId', 'tasks', 'teams']) || value.tournamentId !== tournament
+    || !valid(value.tasks, 'taskId') || !valid(value.teams, 'teamId')) throw new ApiProtocolError();
+  return value as unknown as TournamentLabels;
+}
 export function readStandings(value: unknown, tournament: string): Standings {
   if (!record(value) || !fields(value, ['tournamentId', 'snapshotVersion', 'tasks', 'teams'])
     || value.tournamentId !== tournament || !exact(value.snapshotVersion) || !Array.isArray(value.tasks) || !Array.isArray(value.teams)
