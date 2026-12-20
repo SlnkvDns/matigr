@@ -7,7 +7,7 @@ COPY src/backend/services/Checking/ src/backend/services/Checking/
 RUN dotnet restore src/backend/services/Checking/Checking.Api/Checking.Api.csproj --locked-mode
 RUN dotnet publish src/backend/services/Checking/Checking.Api/Checking.Api.csproj --no-restore -c Release -o /app
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.16@sha256:4377197d028aa12b767ac26a94b416109fc4cdda7c1c7658c2f761b4754229c7
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16@sha256:48d998547a4ababd526e52f9d11420393ca8671648025978813ec7f46feae8b4
 WORKDIR /app
 COPY --from=build /app ./
 COPY infra/compose/checking-entrypoint.sh /app/entrypoint.sh
