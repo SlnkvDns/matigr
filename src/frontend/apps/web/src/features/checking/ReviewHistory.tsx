@@ -4,6 +4,7 @@ import type { operations as Checking } from '../../shared/api/generated/checking
 import type { operations as Results } from '../../shared/api/generated/results';
 import type { TournamentLabels } from '../results/standings';
 import { demoTask } from './demoTasks';
+import { TaskDetails } from './TaskDetails';
 import { AnswerSheet } from './AnswerSheet';
 import { ApiError } from '../../shared/api/http';
 
@@ -25,6 +26,7 @@ const author = (id: string) => reviewers[id] ?? id;
 function Archive({ row }: { row: Row }) {
   const { session } = useSession();
   const task = import.meta.env.DEV && demoTask(row.check.tournamentId, row.check.taskId);
+  const [collapsed, setCollapsed] = useState(false);
   const [text, setText] = useState<string>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -34,7 +36,7 @@ function Archive({ row }: { row: Row }) {
     return () => abort.abort();
   }, [session, row.check.checkId]);
   return <div className="checking-solution">
-    {task && <p className="checking-answer"><strong>Правильный ответ</strong> {task.answer}</p>}
+    {task && <TaskDetails task={task} collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)}/>}
     {failed ? <p role="alert">Бланк недоступен.</p> : text === undefined ? 'Загрузка…' : <AnswerSheet paper={row.check} text={text}/>}
     <details>
       <summary>История оценки</summary>

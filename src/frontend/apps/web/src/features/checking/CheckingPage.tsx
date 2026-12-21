@@ -6,6 +6,7 @@ import { ApiProblemNotice } from '../../shared/ui/ApiProblemNotice';
 import { Page } from '../../shared/ui/Page';
 import { useStandingsLabels } from '../results/useStandingsLabels';
 import { demoTask, isDemoMaterialPlaceholder } from './demoTasks';
+import { TaskDetails } from './TaskDetails';
 import { AnswerSheet } from './AnswerSheet';
 import { ReviewHistory } from './ReviewHistory';
 import { Presence } from './Presence';
@@ -105,7 +106,8 @@ export function CheckingPage() {
       if (!active.current) return;
       setPending(undefined); setNotice(operation.path.endsWith('/refuse') ? 'Проверка передана в очередь старшего.'
         : operation.path.endsWith('/complete') ? 'Вердикт сохранён. Результаты обновляются автоматически.' : 'Запрос назначения выполнен.');
-      if (operation.path.endsWith('/complete') && automatic && current?.check.kind === 'Initial'
+      const finished = operation.path.endsWith('/complete') || operation.path.endsWith('/refuse');
+      if (finished && automatic && current?.check.kind === 'Initial'
         && mode === 'work' && !document.hidden && current.check.tournamentId === tournament) {
         const next = { path: '/me/assignments/next', key: crypto.randomUUID(),
           body: { tournamentId: tournament, queue: current.check.state === 'SeniorAssigned' ? 'senior' : 'general' } };
@@ -171,14 +173,9 @@ export function CheckingPage() {
         {current ? <>
           <div className="review-line"><h2>{standings?.tasks.find(task => task.taskId === current.check.taskId)?.name ?? `Задача ${current.check.taskId}`}</h2>
           <p>Команда: {standings?.teams.find(team => team.teamId === current.check.teamId)?.name ?? current.check.teamId}</p></div>
-          <div className="review-line review-meta"><span>{current.check.state === 'SeniorAssigned' ? 'Назначена вам из очереди старшего жюри'
-            : current.check.kind === 'Appeal' ? 'Ваша перепроверка по апелляции' : 'Назначена вам'}</span>
-          {task && <button aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>{collapsed ? 'Показать условие' : 'Скрыть условие'}</button>}</div>
-          {task && !collapsed && <div className="checking-statement">
-            <h3>Учебное условие</h3>
-            <p>{task.statement}</p>
-          </div>}
-          {task && <p className="checking-answer"><strong>Правильный ответ</strong> {task.answer}</p>}
+          <TaskDetails task={task} collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)}
+            status={current.check.state === 'SeniorAssigned' ? 'Назначена вам из очереди старшего жюри'
+              : current.check.kind === 'Appeal' ? 'Ваша перепроверка по апелляции' : 'Назначена вам'}/>
           {loaded && <div className="checking-solution">
             <h3>{example ? 'Учебный пример решения' : 'Решение команды'}</h3>
             {material === undefined && <p role="status">Загружаем решение…</p>}

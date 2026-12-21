@@ -22,7 +22,7 @@ async function setup({ paged = false, state = 'Assigned', lost = false, task = {
 } = {}) {
   let assigned = true;
   const posts: RequestInit[] = [];
-  const assignment = { check: { checkId: 'check', ...task, teamId: 'team', state, version: '2' }, assignmentId: 'assignment', capability: 'private-secret' };
+  const assignment = { check: { checkId: 'check', kind: 'Initial', ...task, teamId: 'team', state, version: '2' }, assignmentId: 'assignment', capability: 'private-secret' };
   const fetcher = vi.fn(async (url: string, init: RequestInit) => {
     if (init.method === 'POST') {
       posts.push(init);
@@ -105,11 +105,13 @@ it('reads only owner material as escaped text and completes with server ETag/cap
   expect(screen.queryByLabelText('Материал решения')).toBeNull();
 });
 
-it('refusal releases work and offers next; senior has only final binary actions', async () => {
-  await setup();
+it('leaves the queue available after transfer when automatic assignment is disabled', async () => {
+  const { posts } = await setup({ task: { tournamentId: 'tournament-1', taskId: 'task' } });
+  fireEvent.click(screen.getByLabelText('Следующая работа автоматически'));
   fireEvent.click(screen.getByText('Передать старшему'));
   await screen.findByText('Проверка передана в очередь старшего.');
   await waitFor(() => expect(screen.getByText('Взять следующую')).toBeEnabled());
+  expect(posts).toHaveLength(1);
 });
 it('senior assignment cannot refuse again', async () => {
   await setup({ state: 'SeniorAssigned' });
@@ -173,7 +175,10 @@ it('412 reconciles assignment without resubmitting a verdict under a new key', a
   expect(screen.queryByText('Повторить прежний запрос')).toBeNull();
 });
 
-it('shows a scalable paper and keeps the statement hidden across automatic assignment', async () => {
+it.each([
+  ['Правильно', 'complete'],
+  ['Передать старшему', 'refuse'],
+])('opens the next paper automatically and keeps the statement hidden after %s', async (action, endpoint) => {
   let index = 0;
   const calls: string[] = [];
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
@@ -197,10 +202,10 @@ it('shows a scalable paper and keeps the statement hidden across automatic assig
   fireEvent.click(screen.getByText('Войти'));
   await screen.findByRole('button', { name: 'Увеличить бланк' });
   fireEvent.click(screen.getByText('Скрыть условие'));
-  fireEvent.click(screen.getByText('Правильно'));
+  fireEvent.click(screen.getByText(action));
   await screen.findByText(/Команда: team1/);
   expect(screen.getByText('Показать условие')).toBeVisible();
-  expect(calls).toEqual(['/api/v1/checking/checks/check0/complete', '/api/v1/checking/me/assignments/next']);
+  expect(calls).toEqual([`/api/v1/checking/checks/check0/${endpoint}`, '/api/v1/checking/me/assignments/next']);
 });
 
 it('corrects the previous grade in place and keeps the current assignment', async () => {
@@ -210,7 +215,7 @@ it('corrects the previous grade in place and keeps the current assignment', asyn
     if (init.method === 'POST') { changes.push(JSON.parse(String(init.body))); return jsonResponse({ changed: 1 }); }
     if (url.endsWith('/material')) return textResponse('Решение участника');
     if (url.includes('/history?')) return jsonResponse([{
-      check: { checkId: 'old', kind: 'Initial', taskId: 'task', teamId: 'team', outcome: 'Incorrect' },
+      check: { checkId: 'old', kind: 'Initial', tournamentId: demoTournament, taskId: demoTaskOne, teamId: 'team', outcome: 'Incorrect' },
       completedAt: '2026-10-23T04:00:00Z', reviewerId: 'subject-jury-a',
     }]);
     if (url.includes('/reviews?')) return jsonResponse([{
@@ -222,6 +227,13 @@ it('corrects the previous grade in place and keeps the current assignment', asyn
   const back = within(controls).getByRole('button', { name: 'Предыдущая работа' });
   fireEvent.click(back);
   const paper = await screen.findByText('Решение участника');
+  expect(screen.getByText(/двузначные натуральные числа/)).toBeVisible();
+  fireEvent.click(screen.getByText('Скрыть условие'));
+  expect(screen.queryByText(/двузначные натуральные числа/)).toBeNull();
+  expect(screen.getByText('Правильный ответ').parentElement).toHaveTextContent('32 и 67');
+  expect(paper).toBeVisible();
+  fireEvent.click(screen.getByText('Показать условие'));
+  expect(screen.getByText(/двузначные натуральные числа/)).toBeVisible();
   const urls = fetcher.mock.calls.map(([url]) => url);
   expect(urls.some(url => url.includes('&previous=true'))).toBe(true);
   expect(urls.some(url => url.endsWith('/reviews?checkId=old'))).toBe(true);
