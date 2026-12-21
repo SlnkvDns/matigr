@@ -91,6 +91,7 @@ internal sealed partial class CheckingWork : IAssignmentActivity
             if (row.Kind == CheckKind.Appeal) row.EscalationId = null;
             row.State = row.Kind == CheckKind.Appeal ? CheckState.AppealQueued
                 : row.EscalationId is null ? CheckState.Queued : CheckState.SeniorQueued;
+            if (row.State == CheckState.Queued) row.QueuePriority = (now - DateTimeOffset.UnixEpoch).Ticks / TimeSpan.TicksPerMicrosecond;
             row.CurrentAssignmentId = null;
             a.State = AssignmentState.Expired;
             a.EndedAt = now;

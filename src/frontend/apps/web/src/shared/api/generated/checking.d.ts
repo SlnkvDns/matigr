@@ -55,7 +55,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Read-only queue metadata, ordered by createdAt then checkId. It does not reserve work or prove current availability. Senior queue requires Senior scope. Technical cursor pagination has no business quota. */
+        /** @description Read-only queue metadata. In the general queue, expired assignments come first, most recently returned first. Remaining work and ties are ordered by createdAt then checkId. It does not reserve work or prove current availability. Senior queue requires Senior scope. Technical cursor pagination has no business quota. */
         get: operations["getCheckingQueue"];
         put?: never;
         post?: never;

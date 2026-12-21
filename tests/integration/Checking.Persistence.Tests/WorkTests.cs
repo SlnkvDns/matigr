@@ -160,6 +160,39 @@ public partial class StorageTests
     }
 
     [Fact]
+    public async Task Last_expired_general_assignment_is_first_in_pages_and_in_take_next()
+    {
+        var tournament = Guid.NewGuid();
+        var reviewers = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+        foreach (var reviewer in reviewers) await SeedScope(reviewer, tournament);
+        for (var i = 0; i < 4; i++) await Seed(tournament);
+        await using var db = fixture.Open();
+        var work = Work(db, pageSize: 1);
+        var first = (await work.TakeNextAsync(Actor(reviewers[0], tournament), tournament, "general", "one", "one", default)).Assignment!;
+        var second = (await work.TakeNextAsync(Actor(reviewers[1], tournament), tournament, "general", "two", "two", default)).Assignment!;
+        var actor = Actor(reviewers[2], tournament);
+        var waiting = await work.QueueAsync(actor, tournament, "general", null, default);
+        foreach (var id in new[] { first.AssignmentId, second.AssignmentId })
+        {
+            var assignment = await db.Assignments.SingleAsync(a => a.AssignmentId == Guid.Parse(id));
+            assignment.LastActivityAt = DateTimeOffset.UtcNow.AddMinutes(-6);
+            await db.SaveChangesAsync();
+            await work.ExpireAsync(default);
+        }
+        var head = await work.QueueAsync(actor, tournament, "general", null, default);
+        Assert.Equal(second.Check.CheckId, Assert.Single(head.Items).CheckId);
+        var next = await work.QueueAsync(actor, tournament, "general", head.NextCursor, default);
+        Assert.Equal(first.Check.CheckId, Assert.Single(next.Items).CheckId);
+        var rest = await work.QueueAsync(actor, tournament, "general", next.NextCursor, default);
+        Assert.Equal(waiting.Items.Single().CheckId, rest.Items.Single().CheckId);
+        var taken = (await work.TakeNextAsync(actor, tournament, "general", "three", "three", default)).Assignment!;
+        Assert.Equal(second.Check.CheckId, taken.Check.CheckId);
+        Assert.Equal(second.Check.CreatedAt, taken.Check.CreatedAt);
+        Assert.NotEqual(second.AssignmentId, taken.AssignmentId);
+        Assert.Equal(0, (await db.Checks.SingleAsync(x => x.CheckId == Guid.Parse(taken.Check.CheckId))).QueuePriority);
+    }
+
+    [Fact]
     public async Task Queue_pagination_is_deterministic_bound_to_scope_and_contains_no_capability()
     {
         var tournament = Guid.NewGuid(); var reviewer = Guid.NewGuid();

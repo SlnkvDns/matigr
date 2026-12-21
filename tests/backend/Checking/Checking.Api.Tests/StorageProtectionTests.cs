@@ -59,7 +59,7 @@ public class StorageProtectionTests(IdentityTestFiles files) : IClassFixture<Ide
     {
         using var db = new CheckingDbContext(new DbContextOptionsBuilder<CheckingDbContext>()
             .UseNpgsql("Host=localhost;Database=unused;Username=unused;Password=unused").Options);
-        Assert.Equal(5, db.Database.GetMigrations().Count());
+        Assert.Equal(6, db.Database.GetMigrations().Count());
         Assert.False(db.Database.HasPendingModelChanges());
         Assert.Equal(12, db.Model.GetEntityTypes().Count());
         var assignment = db.Model.FindEntityType(typeof(AssignmentRow))!;

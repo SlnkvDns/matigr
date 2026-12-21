@@ -30,6 +30,7 @@ internal sealed class CheckRow
     public Guid TournamentId { get; set; }
     public CheckKind Kind { get; set; }
     public long ReviewRevision { get; set; }
+    public long QueuePriority { get; set; }
     public CheckState State { get; set; }
     public long Version { get; set; } = 1;
     public Guid? CurrentAssignmentId { get; set; }

@@ -218,6 +218,10 @@ namespace Checking.Infrastructure.Storage.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("result_id");
 
+                    b.Property<long>("QueuePriority")
+                        .HasColumnType("bigint")
+                        .HasColumnName("queue_priority");
+
                     b.Property<long>("ReviewRevision")
                         .HasColumnType("bigint")
                         .HasColumnName("review_revision");
@@ -261,7 +265,9 @@ namespace Checking.Infrastructure.Storage.Migrations
 
                     b.HasIndex("SolutionId", "TournamentId");
 
-                    b.HasIndex("State", "TournamentId", "CreatedAt", "CheckId");
+                    b.HasIndex("State", "TournamentId", "QueuePriority", "CreatedAt", "CheckId")
+                        .IsDescending(false, false, true, false, false)
+                        .HasDatabaseName("ix_checks_queue_order");
 
                     b.ToTable("checks", null, t =>
                         {

@@ -104,7 +104,8 @@ public sealed class CheckingDbContext(DbContextOptions<CheckingDbContext> option
             e.HasIndex(x => new { x.SolutionId, x.ReviewRevision }).IsUnique();
             e.HasIndex(x => x.SolutionId).IsUnique().HasFilter("kind = 'Initial'");
             e.HasIndex(x => x.AppealId).IsUnique().HasFilter("kind = 'Appeal'");
-            e.HasIndex(x => new { x.State, x.TournamentId, x.CreatedAt, x.CheckId });
+            e.HasIndex(x => new { x.State, x.TournamentId, x.QueuePriority, x.CreatedAt, x.CheckId })
+                .IsDescending(false, false, true, false, false).HasDatabaseName("ix_checks_queue_order");
             e.Property(x => x.Version).IsConcurrencyToken();
             e.Property(x => x.Kind).HasConversion<string>();
             e.Property(x => x.State).HasConversion<string>();

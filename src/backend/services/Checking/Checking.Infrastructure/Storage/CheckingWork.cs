@@ -18,7 +18,7 @@ internal sealed partial class CheckingWork(CheckingDbContext db, StorageProtecti
     private static string Id(Guid id) => id.ToString("D");
     private static string Number(long value) => value.ToString(CultureInfo.InvariantCulture);
     private static string Stamp(DateTimeOffset value) => value.UtcDateTime.ToString("O", CultureInfo.InvariantCulture);
-    private sealed record Cursor(Guid TournamentId, string Queue, DateTimeOffset CreatedAt, Guid CheckId);
+    private sealed record Cursor(Guid TournamentId, string Queue, DateTimeOffset CreatedAt, Guid CheckId, long Priority = 0);
 
     private static Guid Reviewer(AuthenticatedSubject subject)
     {
@@ -73,17 +73,19 @@ internal sealed partial class CheckingWork(CheckingDbContext db, StorageProtecti
             var stateName = state.ToString();
             query = db.Checks.FromSqlInterpolated($"""
                 SELECT * FROM checks WHERE tournament_id = {tournamentId} AND state = {stateName}
-                AND (created_at > {position.CreatedAt} OR (created_at = {position.CreatedAt} AND check_id > {position.CheckId}))
+                AND (queue_priority < {position.Priority} OR (queue_priority = {position.Priority}
+                    AND (created_at, check_id) > ({position.CreatedAt}, {position.CheckId})))
                 """).AsNoTracking();
         }
-        var checks = await query.OrderBy(x => x.CreatedAt).ThenBy(x => x.CheckId).Take(options.PageSize + 1).ToListAsync(ct);
+        var checks = await query.OrderByDescending(x => x.QueuePriority).ThenBy(x => x.CreatedAt).ThenBy(x => x.CheckId)
+            .Take(options.PageSize + 1).ToListAsync(ct);
         var page = checks.Take(options.PageSize).ToArray();
         var ids = page.Select(x => x.SolutionId).ToArray();
         var solutions = await db.SolutionReferences.AsNoTracking().Where(x => ids.Contains(x.SolutionId)).ToDictionaryAsync(x => x.SolutionId, ct);
         var items = page.Select(c => new QueueItem(Id(c.CheckId), Id(c.SolutionId), Id(c.TournamentId),
             Id(solutions[c.SolutionId].TeamId), Id(solutions[c.SolutionId].TaskId), c.Kind.ToString(), c.State.ToString(), Stamp(c.CreatedAt))).ToArray();
         var next = checks.Count > options.PageSize ? Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(
-            new Cursor(tournamentId, queue, page[^1].CreatedAt, page[^1].CheckId), CheckingJson.Options)).TrimEnd('=').Replace('+', '-').Replace('/', '_') : null;
+            new Cursor(tournamentId, queue, page[^1].CreatedAt, page[^1].CheckId, page[^1].QueuePriority), CheckingJson.Options)).TrimEnd('=').Replace('+', '-').Replace('/', '_') : null;
         return new(Id(tournamentId), queue, items, next);
     }
 
@@ -130,7 +132,7 @@ internal sealed partial class CheckingWork(CheckingDbContext db, StorageProtecti
             var stateName = scope.Role == ReviewerRole.Senior ? "SeniorQueued" : "Queued";
             var rows = await db.Checks.FromSqlInterpolated($"""
                 SELECT * FROM checks WHERE tournament_id = {scope.TournamentId} AND state = {stateName}
-                ORDER BY created_at, check_id LIMIT 1 FOR UPDATE SKIP LOCKED
+                ORDER BY queue_priority DESC, created_at, check_id LIMIT 1 FOR UPDATE SKIP LOCKED
                 """).ToListAsync(ct);
             if (rows.Count == 0) reply = new(null, null, correlationId);
             else
@@ -148,6 +150,7 @@ internal sealed partial class CheckingWork(CheckingDbContext db, StorageProtecti
                     CapabilityHash = capability.Hash, CapabilityCiphertext = capability.Ciphertext };
                 var from = row.State;
                 row.State = check.State;
+                row.QueuePriority = 0;
                 row.CurrentAssignmentId = assigned.AssignmentId;
                 db.Assignments.Add(assignment);
                 db.CheckHistory.Add(new CheckHistoryRow { HistoryId = Guid.NewGuid(), CheckId = row.CheckId,
