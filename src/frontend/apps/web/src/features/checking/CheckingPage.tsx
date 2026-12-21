@@ -160,7 +160,7 @@ export function CheckingPage() {
           {profile!.tournamentIds.map(id => <option key={id} value={id}>{id}</option>)}
         </select></label>}
         {senior && <div className="review-tabs" role="group" aria-label="Выбор очереди">
-          {(['senior', 'general'] as const).map(value => <button key={value} aria-pressed={queue === value}
+          {(['general', 'senior'] as const).map(value => <button key={value} aria-pressed={queue === value}
             disabled={busy || !!pending} onClick={() => {
               if (value === queue) return;
               setPage(undefined);

@@ -134,6 +134,9 @@ it('defaults to claiming senior work when signing in on the checking page', asyn
   fireEvent.click(screen.getByText('Войти'));
   await screen.findByText('Очередь пуста.');
   expect(queues).toEqual(['senior']);
+  const picker = screen.getByRole('group', { name: 'Выбор очереди' });
+  expect(within(picker).getAllByRole('button').map(button => button.textContent))
+    .toEqual(['Общая очередь', 'Очередь старшего жюри']);
   expect(screen.getByRole('heading', { name: 'Очередь старшего жюри' })).toBeVisible();
   fireEvent.click(screen.getByText('Взять следующую'));
   await waitFor(() => expect(queues).toEqual(['senior', 'senior']));
