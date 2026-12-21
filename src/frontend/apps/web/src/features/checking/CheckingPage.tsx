@@ -24,8 +24,8 @@ export function CheckingPage() {
   const [tournament, setTournament] = useState(profile?.tournamentIds[0] ?? '');
   const standings = useStandingsLabels(permitted ? tournament : '');
   const senior = profile?.roles.includes('Senior');
-  const [selectedQueue, setSelectedQueue] = useState<'general' | 'senior'>('general');
-  const queue = senior && !profile?.roles.includes('Jury') ? 'senior' : selectedQueue;
+  const [selectedQueue, setSelectedQueue] = useState<'general' | 'senior'>('senior');
+  const queue = senior ? selectedQueue : 'general';
   const [mode, setMode] = useState<'work' | 'previous' | 'history'>('work');
   const [automatic, setAutomatic] = useState(true);
   const [collapsed, setCollapsed] = useState(false);
@@ -111,7 +111,7 @@ export function CheckingPage() {
       if (finished && automatic && current?.check.kind === 'Initial'
         && mode === 'work' && !document.hidden && current.check.tournamentId === tournament) {
         const next = { path: '/me/assignments/next', key: crypto.randomUUID(),
-          body: { tournamentId: tournament, queue: current.check.state === 'SeniorAssigned' ? 'senior' : 'general' } };
+          body: { tournamentId: tournament, queue } };
         setPending(next);
         setCurrent(undefined); setMaterial(undefined);
         await session.workspace().client('/api/v1/checking').command(next.path, next.body, { idempotencyKey: next.key });
@@ -159,9 +159,15 @@ export function CheckingPage() {
         {profile!.tournamentIds.length > 1 && <label>Турнир <select value={tournament} disabled={busy || !!pending} onChange={e => setTournament(e.target.value)}>
           {profile!.tournamentIds.map(id => <option key={id} value={id}>{id}</option>)}
         </select></label>}
-        {senior && profile!.roles.includes('Jury') && <label>Очередь <select value={queue} disabled={busy || !!pending} onChange={e => setSelectedQueue(e.target.value as 'general' | 'senior')}>
-          <option value="general">Общая</option>{profile!.roles.includes('Senior') && <option value="senior">Старшего жюри</option>}
-        </select></label>}
+        {senior && <div className="review-tabs" role="group" aria-label="Выбор очереди">
+          {(['senior', 'general'] as const).map(value => <button key={value} aria-pressed={queue === value}
+            disabled={busy || !!pending} onClick={() => {
+              if (value === queue) return;
+              setPage(undefined);
+              setPageCursor(undefined);
+              setSelectedQueue(value);
+            }}>{value === 'senior' ? 'Очередь старшего жюри' : 'Общая очередь'}</button>)}
+        </div>}
         <label className="checking-auto"><input type="checkbox" checked={automatic} disabled={busy || !!pending}
           onChange={event => setAutomatic(event.target.checked)}/> Следующая работа автоматически</label>
         <button disabled={busy} onClick={() => void load()}>Обновить</button>
@@ -176,7 +182,7 @@ export function CheckingPage() {
           <p>Команда: {standings?.teams.find(team => team.teamId === current.check.teamId)?.name ?? current.check.teamId}</p></div>
           <TaskDetails task={task} collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)}
             status={current.check.state === 'SeniorAssigned' ? 'Назначена вам из очереди старшего жюри'
-              : current.check.kind === 'Appeal' ? 'Ваша перепроверка по апелляции' : 'Назначена вам'}/>
+              : current.check.kind === 'Appeal' ? 'Ваша перепроверка по апелляции' : senior ? 'Назначена вам из общей очереди' : 'Назначена вам'}/>
           {loaded && <div className="checking-solution">
             <h3>{example ? 'Учебный пример решения' : 'Решение команды'}</h3>
             {material === undefined && <p role="status">Загружаем решение…</p>}
@@ -198,7 +204,7 @@ export function CheckingPage() {
           </div>
         </> : <div className="review-line"><p>{loaded ? 'У вас нет незавершённой проверки.' : 'Назначение уточняется.'}</p>{previousButton}</div>}
       </section>
-      <section aria-label="Очередь проверок"><div className="review-line"><h2>{queue === 'senior' ? 'Очередь старшего жюри' : 'Доступные проверки'}</h2>
+      <section aria-label="Очередь проверок"><div className="review-line"><h2>{queue === 'senior' ? 'Очередь старшего жюри' : 'Общая очередь'}</h2>
         <button className="review-primary" disabled={busy || !!current || !!pending || !loaded} onClick={() => void command({ path: '/me/assignments/next',
           body: { tournamentId: tournament, queue }, key: crypto.randomUUID() })}>Взять следующую</button>
         </div>

@@ -95,6 +95,7 @@ it('loads the solution automatically, shows no verdict during a failed read, and
 
 it('reads only owner material as escaped text and completes with server ETag/capability', async () => {
   const { posts } = await setup();
+  expect(screen.queryByRole('button', { name: 'Очередь старшего жюри' })).toBeNull();
   expect(await screen.findByLabelText('Материал решения')).toHaveTextContent('<script>escaped</script>');
   expect(document.querySelector('script')).toBeNull();
   fireEvent.click(screen.getByText('Правильно'));
@@ -114,7 +115,7 @@ it('leaves the queue available after transfer when automatic assignment is disab
   await waitFor(() => expect(screen.getByText('Взять следующую')).toBeEnabled());
   expect(posts).toHaveLength(1);
 });
-it('loads and claims only senior work when signing in on the checking page', async () => {
+it('defaults to claiming senior work when signing in on the checking page', async () => {
   const queues: string[] = [];
   const claims: unknown[] = [];
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
@@ -137,6 +138,59 @@ it('loads and claims only senior work when signing in on the checking page', asy
   fireEvent.click(screen.getByText('Взять следующую'));
   await waitFor(() => expect(queues).toEqual(['senior', 'senior']));
   expect(claims).toEqual([{ tournamentId: 'tournament-1', queue: 'senior' }]);
+});
+
+it('lets a senior review both queues and keeps the open paper until the verdict', async () => {
+  const actions: string[] = [];
+  let assigned = '';
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (url.endsWith('/assignments/next')) {
+      assigned = JSON.parse(String(init.body)).queue;
+      actions.push('claim ' + assigned);
+      return jsonResponse({});
+    }
+    if (url.endsWith('/complete')) {
+      actions.push('complete ' + assigned);
+      assigned = '';
+      return jsonResponse({});
+    }
+    if (url.endsWith('/me/assignment')) {
+      if (!assigned) return new Response(null, { status: 204 });
+      return Response.json({
+        assignmentId: assigned, capability: 'test',
+        check: { checkId: assigned, teamId: 'team', taskId: 'task', tournamentId: 'tournament-1',
+          kind: 'Initial', state: assigned === 'senior' ? 'SeniorAssigned' : 'Assigned' },
+      }, { headers: { ETag: '"1"' } });
+    }
+    if (url.includes('/queues?')) {
+      const queue = new URL(url, location.href).searchParams.get('queue');
+      return jsonResponse({ items: [{ checkId: queue, taskId: '1', teamId: queue + '-team' }] });
+    }
+    if (url.endsWith('/material')) return textResponse('Бланк ' + assigned);
+    return jsonResponse({});
+  });
+  const user = credential('senior');
+  render(<SessionProvider provider={{ choices: [], select: async () => ({
+    ...user, profile: { ...user.profile, roles: ['Senior'] },
+  }) }}><Login /><PrivateSessionBoundary><CheckingPage /></PrivateSessionBoundary></SessionProvider>);
+  fireEvent.click(screen.getByText('Войти'));
+  await screen.findByText(/senior-team/);
+  fireEvent.click(screen.getByRole('button', { name: 'Общая очередь' }));
+  await screen.findByText(/general-team/);
+  expect(screen.queryByText(/senior-team/)).toBeNull();
+  fireEvent.click(screen.getByText('Взять следующую'));
+  await screen.findByText('Бланк general');
+  fireEvent.click(screen.getByRole('button', { name: 'Очередь старшего жюри' }));
+  await screen.findByText(/senior-team/);
+  expect(await screen.findByText('Бланк general')).toBeVisible();
+  expect(screen.getByText('Взять следующую')).toBeDisabled();
+  fireEvent.click(screen.getByText('Правильно'));
+  await screen.findByText('Бланк senior');
+  expect(screen.queryByText('Передать старшему')).toBeNull();
+  fireEvent.click(screen.getByLabelText('Следующая работа автоматически'));
+  fireEvent.click(screen.getByText('Неправильно'));
+  await screen.findByText('У вас нет незавершённой проверки.');
+  expect(actions).toEqual(['claim general', 'complete general', 'claim senior', 'complete senior']);
 });
 
 it('senior assignment cannot refuse again', async () => {
