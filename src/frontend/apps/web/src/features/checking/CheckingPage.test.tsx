@@ -114,6 +114,31 @@ it('leaves the queue available after transfer when automatic assignment is disab
   await waitFor(() => expect(screen.getByText('Взять следующую')).toBeEnabled());
   expect(posts).toHaveLength(1);
 });
+it('loads and claims only senior work when signing in on the checking page', async () => {
+  const queues: string[] = [];
+  const claims: unknown[] = [];
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (url.endsWith('/me/assignment')) return new Response(null, { status: 204 });
+    if (url.includes('/queues?')) {
+      queues.push(new URL(url, location.href).searchParams.get('queue')!);
+      return jsonResponse({ items: [] });
+    }
+    if (url.endsWith('/assignments/next')) claims.push(JSON.parse(String(init.body)));
+    return jsonResponse({});
+  });
+  const user = credential('senior');
+  render(<SessionProvider provider={{ choices: [], select: async () => ({
+    ...user, profile: { ...user.profile, roles: ['Senior'] },
+  }) }}><Login /><PrivateSessionBoundary><CheckingPage /></PrivateSessionBoundary></SessionProvider>);
+  fireEvent.click(screen.getByText('Войти'));
+  await screen.findByText('Очередь пуста.');
+  expect(queues).toEqual(['senior']);
+  expect(screen.getByRole('heading', { name: 'Очередь старшего жюри' })).toBeVisible();
+  fireEvent.click(screen.getByText('Взять следующую'));
+  await waitFor(() => expect(queues).toEqual(['senior', 'senior']));
+  expect(claims).toEqual([{ tournamentId: 'tournament-1', queue: 'senior' }]);
+});
+
 it('senior assignment cannot refuse again', async () => {
   await setup({ state: 'SeniorAssigned' });
   expect(screen.queryByText('Передать старшему')).toBeNull();
