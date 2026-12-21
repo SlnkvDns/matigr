@@ -22,15 +22,15 @@ it('protected refresh preserves a newer Closed publication when the server later
   expect(screen.queryByRole('button', { name: 'Подать апелляцию' })).toBeNull();
 });
 function summary(v = view()) { const { resultId: _r, resultVersion: _v, baseCheckId: _c, basePublicationId: _p, baseOutcome: _o, ...s } = v; return s; }
-function setup(fetcher: typeof fetch, version = '1') {
+function setup(fetcher: typeof fetch, version = '1', tournament = 't') {
   vi.stubGlobal('fetch', fetcher);
   function Main() {
     const { session } = useSession(); useEffect(() => { void session.select('team'); }, [session]);
     return <><button onClick={() => session.signOut()}>Logout</button><PrivateSessionBoundary><AppealsPage /></PrivateSessionBoundary></>;
   }
   return render(<SessionProvider provider={{ choices: [], select: async () => ({ ...credential('team'), profile: {
-    ...credential('team').profile, roles: ['Team'], tournamentIds: ['t'], teamId: 'team' } }) }}>
-    <MemoryRouter initialEntries={[`/appeals?tournamentId=t&resultId=r&expectedResultVersion=${version}`]}><Main /></MemoryRouter></SessionProvider>);
+    ...credential('team').profile, roles: ['Team'], tournamentIds: [tournament], teamId: 'team' } }) }}>
+    <MemoryRouter initialEntries={[`/appeals?tournamentId=${tournament}&resultId=r&expectedResultVersion=${version}`]}><Main /></MemoryRouter></SessionProvider>);
 }
 it('completes a six-second initial read without cancelling it and keeps submission enabled during refresh', async () => {
   vi.useFakeTimers();
@@ -120,4 +120,54 @@ it('loads ten team cards with a single private read and a compact public directo
   ]);
   expect(() => readTeamViews({ tournamentId: 't', items: [view(), view()] }, 't', 'team')).toThrow();
   expect(() => readTeamViews({ tournamentId: 't', items }, 't', 'another')).toThrow();
+});
+
+const demo = '0344e06b-4ea1-582e-bd91-e832719773f2';
+function preview(taskId: string, material: () => Response | Promise<Response>, version = '1') {
+  const fetcher = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(url);
+    if (path.endsWith('/labels')) return jsonResponse({ tournamentId: demo, teams: [], tasks: [{ taskId, name: 'Задача турнира' }] });
+    if (path.includes('/me/views?')) return jsonResponse({ tournamentId: demo, items: [] });
+    if (path.endsWith('/results')) return jsonResponse({ tournamentId: demo, results: [{
+      resultId: 'r', resultVersion: '1', taskId, publicationId: 'p', outcome: 'Incorrect', score: '0',
+      appealAvailabilityHint: 'NotAuthoritative',
+    }] });
+    if (path.endsWith('/material') && init?.method === 'GET') return material();
+    throw new Error('Unexpected request');
+  });
+  setup(fetcher, version, demo);
+  return fetcher;
+}
+
+it('shows the submitted answer and statement before submission, without the jury answer', async () => {
+  const task = 'abcd0000-0000-4000-8000-000000000500';
+  const fetcher = preview(task, () => new Response('Демо-бланк № 3\n50 · (1 + 100) = 5000'));
+  expect(await screen.findByText(/Найдите сумму целых чисел/)).toBeVisible();
+  expect(await screen.findByLabelText('Материал решения')).toHaveTextContent('5000');
+  expect(document.body).not.toHaveTextContent('5050');
+  expect(document.body).not.toHaveTextContent('Правильный ответ');
+  expect(screen.getByRole('button', { name: 'Подать апелляцию' })).toBeEnabled();
+  expect(fetcher.mock.calls.every(([, init]) => init?.method === 'GET')).toBe(true);
+  const request = fetcher.mock.calls.find(([url]) => url === '/api/v1/checking/me/tournaments/' + demo + '/tasks/' + task + '/material');
+  expect(new Headers(request?.[1]?.headers).has('Authorization')).toBe(true);
+  fireEvent.click(screen.getByText('Logout'));
+  expect(screen.queryByLabelText('Материал решения')).toBeNull();
+});
+
+it('keeps the task visible during a paper failure and retries the original photo', async () => {
+  const material = vi.fn().mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(new Response('Подготовленное принятое решение.\nКоманда: Альфа\nЗадача 1\nМатериал тестового профиля Matigr v1; доступен только назначенному жюри.'));
+  preview('acdc6594-8ac1-5f18-bb65-def577a79950', material);
+  const retry = await screen.findByText('Загрузить бланк ещё раз');
+  expect(screen.getByText(/двузначные натуральные числа/)).toBeVisible();
+  fireEvent.click(retry);
+  expect(await screen.findByRole('img', { name: 'Бланк ответа команды' })).toBeVisible();
+  expect(screen.queryByText('Правильный ответ')).toBeNull();
+});
+
+it('does not request a paper for a mismatched result version', async () => {
+  const material = vi.fn();
+  preview('task', material, '2');
+  await screen.findByText('Загрузить бланк ещё раз');
+  expect(material).not.toHaveBeenCalled();
 });

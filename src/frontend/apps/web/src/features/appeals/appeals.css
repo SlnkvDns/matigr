@@ -72,3 +72,23 @@
 
 .appeals-list { max-height:50vh; overflow:auto }
 .appeals-button:not(.appeals-secondary):hover:enabled { color:white }
+
+.appeal-paper {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 20px;
+  margin: 16px 0;
+  padding: clamp(14px, 2vw, 24px);
+  border-radius: 10px;
+  background: white;
+  overflow-wrap: anywhere;
+}
+.appeal-paper h3 { margin: 0 0 10px; font-size: 17px; }
+.appeal-paper p, .appeal-paper pre { color: inherit; font: inherit; line-height: 1.55; }
+.appeal-paper pre { white-space: pre-wrap; }
+.appeal-paper .demo-paper p { color: inherit; font: inherit; margin: 1em 0; }
+.appeal-paper summary { color: #4945cf; cursor: pointer; }
+.appeal-paper .appeals-button { margin-top: 12px; }
+@media (max-width: 760px) {
+  .appeal-paper { grid-template-columns: minmax(0, 1fr); }
+}

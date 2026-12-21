@@ -10,6 +10,7 @@ import type { AppealView } from './appeals';
 import type { TournamentLabels } from '../results/standings';
 import { useStandingsLabels } from '../results/useStandingsLabels';
 import { JuryAppeals } from './JuryAppeals';
+import { AppealPaper } from './AppealPaper';
 import './appeals.css';
 
 export function AppealsPage() {
@@ -102,6 +103,9 @@ function TeamAppeals({ tournament, standings }: { tournament: string; standings:
     {error !== undefined && <ApiProblemNotice error={error} />}
     <section aria-label="Подача апелляции" className="appeals-panel appeals-selection">
       <h2>Подать апелляцию</h2>
+      {ready && !existing && resultId && exactVersion(version) &&
+        <AppealPaper key={JSON.stringify([tournament, team, resultId, version])} tournament={tournament}
+          team={team} resultId={resultId} version={version} standings={standings}/>}
       {notice && <p role="status">{notice}</p>}
       {resultId && exactVersion(version)
         ? existing ? <p><strong>{taskName(existing, standings)}.</strong> Апелляция уже подана. По каждой задаче можно обратиться один раз.</p>

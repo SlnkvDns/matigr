@@ -190,7 +190,7 @@ export function CheckingPage() {
               <ApiProblemNotice error={material.error} />
               <button disabled={busy || !!pending} onClick={() => void load()}>Повторить загрузку решения</button>
             </>}
-            {material?.status === 'ready' && <AnswerSheet paper={current.check} text={material.text}/>}
+            {material?.status === 'ready' && <AnswerSheet correctAnswer={task ? task.answer : undefined} paper={current.check} text={material.text}/>}
           </div>}
           <div className="checking-actions">
             {loaded && material?.status === 'ready' && <>

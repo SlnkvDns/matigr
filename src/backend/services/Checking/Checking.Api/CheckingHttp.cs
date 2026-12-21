@@ -10,6 +10,18 @@ namespace Matigr.Checking.Api;
 
 public static class CheckingHttp
 {
+    public static void MapTeamMaterial(this IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapGet("/api/v1/checking/me/tournaments/{tournamentId:guid}/tasks/{taskId:guid}/material",
+            (Guid tournamentId, Guid taskId, HttpContext context, ITeamMaterial work, CancellationToken ct) => Guard(context, async () =>
+            {
+                var stream = await work.OwnMaterialAsync(context.CurrentSubject(), tournamentId, taskId, ct);
+                context.Response.Headers.XContentTypeOptions = "nosniff";
+                return Results.Stream(stream, "text/plain; charset=utf-8");
+            })).RequireAuthorization(policy => policy.RequireAuthenticatedUser()
+                .RequireAssertion(ctx => UserTokenVerifier.ReadSubject(ctx.User)?.Roles.Contains("Team") == true));
+    }
+
     public static void MapCheckingWork(this RouteGroupBuilder group)
     {
         group.MapGet("/history", (Guid tournamentId, bool? previous, Guid? taskId, Guid? teamId,

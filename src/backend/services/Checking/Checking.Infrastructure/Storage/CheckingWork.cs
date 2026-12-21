@@ -12,7 +12,7 @@ using Npgsql;
 namespace Matigr.Checking.Infrastructure.Storage;
 
 internal sealed partial class CheckingWork(CheckingDbContext db, StorageProtection protection, IReadOnlyMaterialStore materials,
-    TimeProvider clock, QueueReadOptions options) : ICheckingCommands, ICheckingReads, ICheckingMaterial
+    TimeProvider clock, QueueReadOptions options) : ICheckingCommands, ICheckingReads, ICheckingMaterial, ITeamMaterial
 {
     private const string TakeOperation = "TakeNext";
     private static string Id(Guid id) => id.ToString("D");
@@ -216,6 +216,19 @@ internal sealed partial class CheckingWork(CheckingDbContext db, StorageProtecti
             && c.CurrentAssignmentId == a.AssignmentId && ((c.State == CheckState.Assigned && a.Role == ReviewerRole.Reviewer)
                 || (c.State == CheckState.SeniorAssigned && a.Role == ReviewerRole.Senior))
         select a.AssignmentId).AnyAsync(ct);
+
+    public async Task<Stream> OwnMaterialAsync(AuthenticatedSubject subject, Guid tournamentId, Guid taskId, CancellationToken ct)
+    {
+        if (!subject.Roles.Contains("Team") || !subject.TournamentIds.Contains(Id(tournamentId))
+            || !Guid.TryParse(subject.TeamId, out var teamId) || teamId == Guid.Empty)
+            throw new CheckingOperationException(403, "Forbidden");
+
+        var source = await db.SolutionReferences.AsNoTracking().SingleOrDefaultAsync(s =>
+            s.TournamentId == tournamentId && s.TeamId == teamId && s.TaskId == taskId
+            && db.Checks.Any(c => c.SolutionId == s.SolutionId && c.Kind == CheckKind.Initial && c.State == CheckState.Completed), ct)
+            ?? throw new CheckingOperationException(404, "CheckNotFound");
+        return await materials.OpenAsync(Snapshot(source), ct);
+    }
 
     public async Task<Stream> MaterialAsync(AuthenticatedSubject subject, Guid checkId, CancellationToken ct)
     {

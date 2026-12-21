@@ -47,6 +47,11 @@ public interface ICheckingReads
     Task<CheckView> CheckAsync(AuthenticatedSubject subject, Guid checkId, CancellationToken cancellationToken);
 }
 
+public interface ITeamMaterial
+{
+    Task<Stream> OwnMaterialAsync(AuthenticatedSubject subject, Guid tournamentId, Guid taskId, CancellationToken ct);
+}
+
 public interface ICheckingMaterial
 {
     Task<Stream> MaterialAsync(AuthenticatedSubject subject, Guid checkId, CancellationToken cancellationToken);

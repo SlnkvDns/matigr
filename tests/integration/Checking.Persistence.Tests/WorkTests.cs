@@ -39,6 +39,35 @@ public partial class StorageTests
     }
 
     [Fact]
+    public async Task Team_can_only_read_its_own_completed_solution_in_scope()
+    {
+        var seed = await Seed();
+        var tournament = seed.TournamentId;
+        var reviewer = Guid.NewGuid();
+        await SeedScope(reviewer, tournament);
+        await using var db = fixture.Open();
+        var material = new MaterialDuringTransition(() => Task.CompletedTask);
+        var work = Work(db, material);
+        var actor = Actor(reviewer, tournament);
+        var a = (await work.TakeNextAsync(actor, tournament, "general", "claim", "trace", default)).Assignment!;
+        var task = Guid.Parse(a.Check.TaskId);
+        AuthenticatedSubject Team(string teamId) => new(Guid.NewGuid().ToString(), "team", ["Team"], [tournament.ToString()], teamId);
+        var owner = Team(a.Check.TeamId);
+        async Task Denied(AuthenticatedSubject subject, Guid scope, int status)
+        {
+            var error = await Assert.ThrowsAsync<CheckingOperationException>(() => work.OwnMaterialAsync(subject, scope, task, default));
+            Assert.Equal(status, error.Status);
+        }
+        await Denied(owner, tournament, 404);
+        await work.TransitionAsync(actor, seed.CheckId, Guid.Parse(a.AssignmentId), a.Capability, "Incorrect", 2, "finish", "trace", default);
+        await Denied(actor, tournament, 403);
+        await Denied(owner, Guid.NewGuid(), 403);
+        await Denied(Team(Guid.NewGuid().ToString()), tournament, 404);
+        await using var paper = await work.OwnMaterialAsync(owner, tournament, task, default);
+        Assert.Same(material.Bytes, paper);
+    }
+
+    [Fact]
     public async Task Two_reviewers_claim_one_check_and_only_one_receives_ownership()
     {
         var check = await Seed();

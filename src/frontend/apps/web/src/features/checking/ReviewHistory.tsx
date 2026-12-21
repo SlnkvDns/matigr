@@ -37,7 +37,7 @@ function Archive({ row }: { row: Row }) {
   }, [session, row.check.checkId]);
   return <div className="checking-solution">
     {task && <TaskDetails task={task} collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)}/>}
-    {failed ? <p role="alert">Бланк недоступен.</p> : text === undefined ? 'Загрузка…' : <AnswerSheet paper={row.check} text={text}/>}
+    {failed ? <p role="alert">Бланк недоступен.</p> : text === undefined ? 'Загрузка…' : <AnswerSheet correctAnswer={task ? task.answer : undefined} paper={row.check} text={text}/>}
     <details>
       <summary>История оценки</summary>
       <p>Оценка при проверке · {author(row.reviewerId)} · {time(row.completedAt)} · {label(row.check.outcome!)}</p>

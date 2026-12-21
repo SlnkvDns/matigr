@@ -22,6 +22,7 @@ public static class CheckingStorageRegistration
         services.AddScoped<IAssignmentActivity>(provider => provider.GetRequiredService<CheckingWork>());
         services.AddScoped<ICheckingCommands>(provider => provider.GetRequiredService<CheckingWork>());
         services.AddScoped<ICheckingReads>(provider => provider.GetRequiredService<CheckingWork>());
+        services.AddScoped<ITeamMaterial>(provider => provider.GetRequiredService<CheckingWork>());
         services.AddScoped<ICheckingMaterial>(provider => provider.GetRequiredService<CheckingWork>());
         services.AddDbContext<CheckingDbContext>(options => options.UseNpgsql(
             configuration.GetConnectionString("Checking")

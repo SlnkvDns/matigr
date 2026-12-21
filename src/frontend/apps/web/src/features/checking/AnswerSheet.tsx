@@ -3,11 +3,11 @@ import { demoTask, isDemoMaterialPlaceholder } from './demoTasks';
 
 type Paper = { tournamentId: string; taskId: string; teamId: string };
 
-export function AnswerSheet({ paper, text }: { paper: Paper; text: string }) {
+export function AnswerSheet({ paper, text, correctAnswer }: { paper: Paper; text: string; correctAnswer?: string | undefined }) {
   const [unavailable, setUnavailable] = useState<string>();
   const dialog = useRef<HTMLDialogElement>(null);
   const task = import.meta.env.DEV && demoTask(paper.tournamentId, paper.taskId);
-  const answer = task && <p className="checking-answer"><strong>Правильный ответ</strong> {task.answer}</p>;
+  const answer = correctAnswer && <p className="checking-answer"><strong>Правильный ответ</strong> {correctAnswer}</p>;
   if (task && paper.taskId.startsWith('abcd0000-')) {
     const match = /^Демо-бланк № (\d+)\n(.+) = (\d+)$/.exec(text.trim());
     if (match) return <><div aria-label="Материал решения" className="demo-paper">

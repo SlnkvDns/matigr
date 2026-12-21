@@ -60,7 +60,7 @@
 .review-meta button { color: #4945cf; background: none; text-decoration: underline; border: 0; }
 .checking-auto { display: flex; align-items: center; gap: .45rem; }
 .checking-auto input { width: 18px; height: 18px; accent-color: #4945cf; }
-.checking-work .sheet-preview { padding: 0; display: block; width: 100%; max-width: 760px; margin: .75rem auto;
+:is(.checking-work, .appeal-paper) .sheet-preview { padding: 0; display: block; width: 100%; max-width: 760px; margin: .75rem auto;
   border: 1px solid #e0e3ec; cursor: zoom-in; box-shadow: 0 3px 8px #2c442015; border-radius: 3px; overflow: hidden; }
 .answer-sheet { display: block; width: 100%; height: auto; }
 .checking-answer {
@@ -73,9 +73,9 @@
 }
 .checking-answer strong { margin-right: .55rem; }
 .checking-solution summary { font-size: .9rem; color: #4945cf; cursor: pointer; }
-.checking-work dialog { border: 0; border-radius: 16px; padding: 1.4rem; max-width: min(440px, 94vw); color: #4945cf; }
-.checking-work dialog::backdrop { background: #14251f99; }
-.checking-work .sheet-dialog { width: min(1250px, 95vw); max-width: 95vw; }
+:is(.checking-work, .appeal-paper) dialog { border: 0; border-radius: 16px; padding: 1.4rem; max-width: min(440px, 94vw); color: #4945cf; }
+:is(.checking-work, .appeal-paper) dialog::backdrop { background: #14251f99; }
+:is(.checking-work, .appeal-paper) .sheet-dialog { width: min(1250px, 95vw); max-width: 95vw; }
 .sheet-dialog button { display: block; margin: 0 0 .75rem auto; }
 .checking-work .checking-actions .yes, .checking-work .review-primary { background: #4945cf; border-color: #4945cf; color: white; }
 .checking-work .checking-actions .no { background: #fff3ef; border-color: #d99788; color: #902c21; }
