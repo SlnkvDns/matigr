@@ -37,6 +37,7 @@ public sealed record Appeal(Guid AppealId, PublishedBasis Basis, DateTimeOffset 
         if (basis.TeamId != team || basis.TournamentId != window.TournamentId) throw new AppealRuleException("Forbidden");
         if (quotaUsed) throw new AppealRuleException("AlreadyAppealed");
         if (!window.Open) throw new AppealRuleException("WindowClosed");
+        if (basis.Outcome == Outcome.Correct) throw new AppealRuleException("ResultAlreadyCorrect");
         // Results has already confirmed the publication. Its clock is independent of this service.
         return new(id, basis, now.ToUniversalTime(), window.Version);
     }

@@ -10,7 +10,7 @@ import type { AppealView } from './appeals';
 import type { TournamentLabels } from '../results/standings';
 import { useStandingsLabels } from '../results/useStandingsLabels';
 import { JuryAppeals } from './JuryAppeals';
-import { AppealPaper } from './AppealPaper';
+import { AppealPaper, useAppealResult } from './AppealPaper';
 import './appeals.css';
 
 export function AppealsPage() {
@@ -20,7 +20,7 @@ export function AppealsPage() {
   const jury = snapshot.profile?.roles.some(r => r === 'Jury' || r === 'Senior');
   const names = useStandingsLabels(team || jury ? tournament : '');
   return <Page title="Апелляции" description={jury ? 'Возьмите обращение команды и перепроверьте её решение.' : 'Подайте апелляцию по опубликованному результату и следите за её статусом.'}>
-    {team ? <TeamAppeals tournament={tournament} standings={names} />
+    {team ? <TeamAppeals key={JSON.stringify([tournament, query.get('resultId'), query.get('expectedResultVersion')])} tournament={tournament} standings={names} />
       : jury ? <JuryAppeals tournament={tournament} standings={names} /> : <p>Для подачи апелляции войдите как команда.</p>}
   </Page>;
 }
@@ -63,6 +63,11 @@ function TeamAppeals({ tournament, standings }: { tournament: string; standings:
     if (tournament) void load();
     return () => { ++sequence.current; reads.current?.abort(); reads.current = undefined; action.current?.abort(); };
   }, [tournament, resultId, version]);
+  const selected = useAppealResult({ tournament, resultId, version },
+    ready && !existing && !!resultId && exactVersion(version));
+  const [rejectedCorrect, setRejectedCorrect] = useState(false);
+  const correct = selected.result?.outcome === 'Correct' || rejectedCorrect;
+  const eligible = selected.result?.outcome === 'Incorrect' && !correct;
   const poll = !!tournament && (!ready || details.some(item => item.state !== 'Closed' && item.state !== 'NeedsResolution'));
   useEffect(() => {
     const refresh = () => { if (!inFlight.current) void load(true); };
@@ -74,7 +79,7 @@ function TeamAppeals({ tournament, standings }: { tournament: string; standings:
     return scheduleAppealRefresh(() => inFlight.current ? undefined : load(true), currentRead.current);
   }, [tournament, resultId, version, poll]);
   async function submit() {
-    if (inFlight.current || !ready || existing || blocked || !resultId || !exactVersion(version)) return;
+    if (!eligible || inFlight.current || !ready || existing || blocked || !resultId || !exactVersion(version)) return;
     inFlight.current = true; setSending(true); setError(undefined); const generation = sequence.current;
     const operation = pending.current ?? { resultId, expectedResultVersion: version, key: crypto.randomUUID() }; pending.current = operation;
     const abort = new AbortController(); action.current = abort;
@@ -89,6 +94,11 @@ function TeamAppeals({ tournament, standings }: { tournament: string; standings:
       pending.current = undefined; setRetry(false); setNotice('Апелляция подана. Она появилась в очереди жюри.'); await load(true);
     } catch (e) {
       if (generation !== sequence.current || abort.signal.aborted) return;
+      if (e instanceof ApiError && e.problem?.code === 'ResultAlreadyCorrect') {
+        setRejectedCorrect(true);
+        pending.current = undefined;
+        return;
+      }
       setError(e); setRetry(true);
       if (e instanceof ApiError && e.problem?.code === 'WindowClosed') setBlocked(true);
       if (e instanceof ApiError && e.problem?.code === 'AlreadyAppealed') {
@@ -103,16 +113,19 @@ function TeamAppeals({ tournament, standings }: { tournament: string; standings:
     {error !== undefined && <ApiProblemNotice error={error} />}
     <section aria-label="Подача апелляции" className="appeals-panel appeals-selection">
       <h2>Подать апелляцию</h2>
-      {ready && !existing && resultId && exactVersion(version) &&
-        <AppealPaper key={JSON.stringify([tournament, team, resultId, version])} tournament={tournament}
-          team={team} resultId={resultId} version={version} standings={standings}/>}
+      {!existing && eligible && selected.result &&
+        <AppealPaper tournament={tournament} team={team} taskId={selected.result.taskId} standings={standings}/>}
       {notice && <p role="status">{notice}</p>}
       {resultId && exactVersion(version)
         ? existing ? <p><strong>{taskName(existing, standings)}.</strong> Апелляция уже подана. По каждой задаче можно обратиться один раз.</p>
-          : <p>Команда может один раз обжаловать опубликованный результат по задаче до завершения турнира.</p>
-        : <p>Выберите задачу с опубликованным результатом на странице вашей команды.</p>}
+          : correct ? <p>Задача решена правильно. Апелляция недоступна.</p>
+          : selected.failed ? <>
+            <p>Не удалось подтвердить оценку. Проверьте актуальные результаты команды.</p>
+            <button className="appeals-button appeals-secondary" onClick={selected.reload}>Проверить оценку ещё раз</button>
+          </> : <p>До завершения турнира можно один раз обжаловать оценку «Неправильно» по этой задаче.</p>
+        : <p>В результатах команды выберите задачу с оценкой «Неправильно».</p>}
       <div className="appeals-actions">
-        {resultId && exactVersion(version) && !existing && <button className="appeals-button" disabled={!ready || sending || blocked} onClick={() => void submit()}>{retry ? 'Повторить подачу' : 'Подать апелляцию'}</button>}
+        {resultId && exactVersion(version) && !existing && !correct && !selected.failed && <button className="appeals-button" disabled={!eligible || !ready || sending || blocked} onClick={() => void submit()}>{retry ? 'Повторить подачу' : 'Подать апелляцию'}</button>}
         <Link className="appeals-button appeals-secondary" to={tournamentLocation('/results', tournament)}>К результатам команды</Link>
       </div>
     </section>

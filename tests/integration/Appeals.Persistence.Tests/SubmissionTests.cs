@@ -18,7 +18,7 @@ public partial class StorageTests
         }
     }
     private static PublishedBasis Published(AppealRow a) => new(a.ResultId, a.ExpectedResultVersion, a.TournamentId, a.TeamId, a.TaskId,
-        a.SolutionId, a.MaterialVersionId, a.BaseCheckId, DecisionOrigin.OrdinaryReview, Outcome.Correct, "1", a.BasePublicationId, DateTimeOffset.UtcNow.AddMinutes(-1));
+        a.SolutionId, a.MaterialVersionId, a.BaseCheckId, DecisionOrigin.OrdinaryReview, Outcome.Incorrect, "1", a.BasePublicationId, DateTimeOffset.UtcNow.AddMinutes(-1));
     [Fact]
     public async Task Submit_registers_without_recheck_and_successful_replay_survives_closed_window_and_Results_outage()
     {
@@ -45,9 +45,11 @@ public partial class StorageTests
     [InlineData("unavailable", 503)]
     [InlineData("foreign", 403)]
     [InlineData("closed", 409)]
+    [InlineData("correct", 409)]
     public async Task Failed_admission_does_not_consume_quota_or_create_request(string reason, int expected)
     {
         var seed = await NewAppeal(); await using var db = fixture.Open(); var basis = Published(seed);
+        if (reason == "correct") basis = basis with { Outcome = Outcome.Correct };
         if (reason == "closed") await new ManualEnd(db).RecordAsync(new(Guid.NewGuid(), ["Organizer"], [seed.TournamentId], null), seed.TournamentId, Guid.NewGuid(), "end", default);
         var reader = new BasisReader(db, basis) { Down = reason == "unavailable" };
         var actor = new AppealActor(Guid.NewGuid(), ["Team"], [seed.TournamentId], reason == "foreign" ? Guid.NewGuid() : seed.TeamId);

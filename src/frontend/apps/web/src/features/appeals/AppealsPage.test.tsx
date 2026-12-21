@@ -8,7 +8,7 @@ import { SessionProvider, PrivateSessionBoundary, useSession } from '../../share
 import { credential, deferred, jsonResponse } from '../../shared/auth/test-support';
 
 const view = () => ({ appealId: 'a', tournamentId: 't', teamId: 'team', taskId: 'task', state: 'Registered', version: '1',
-  resultId: 'r', resultVersion: '1', baseCheckId: 'check', basePublicationId: 'p', baseOutcome: 'Correct', submittedAt: '2026-10-24T00:00:00Z' });
+  resultId: 'r', resultVersion: '1', baseCheckId: 'check', basePublicationId: 'p', baseOutcome: 'Incorrect', submittedAt: '2026-10-24T00:00:00Z' });
 it('protected refresh preserves a newer Closed publication when the server later returns an older process snapshot', async () => {
   let old = false;
   setup(vi.fn(async url => {
@@ -23,7 +23,14 @@ it('protected refresh preserves a newer Closed publication when the server later
 });
 function summary(v = view()) { const { resultId: _r, resultVersion: _v, baseCheckId: _c, basePublicationId: _p, baseOutcome: _o, ...s } = v; return s; }
 function setup(fetcher: typeof fetch, version = '1', tournament = 't') {
-  vi.stubGlobal('fetch', fetcher);
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+    if (url === '/api/v1/results/me/tournaments/t/results') return Promise.resolve(jsonResponse({
+      tournamentId: 't', results: [{ resultId: 'r', resultVersion: version, taskId: 'task', publicationId: 'p',
+        outcome: 'Incorrect', score: '0', appealAvailabilityHint: 'NotAuthoritative' }],
+    }));
+    if (url === '/api/v1/checking/me/tournaments/t/tasks/task/material') return Promise.resolve(new Response('Бланк'));
+    return fetcher(url, init);
+  });
   function Main() {
     const { session } = useSession(); useEffect(() => { void session.select('team'); }, [session]);
     return <><button onClick={() => session.signOut()}>Logout</button><PrivateSessionBoundary><AppealsPage /></PrivateSessionBoundary></>;
@@ -123,13 +130,13 @@ it('loads ten team cards with a single private read and a compact public directo
 });
 
 const demo = '0344e06b-4ea1-582e-bd91-e832719773f2';
-function preview(taskId: string, material: () => Response | Promise<Response>, version = '1') {
+function preview(taskId: string, material: () => Response | Promise<Response>, version = '1', outcome = 'Incorrect') {
   const fetcher = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
     const path = String(url);
     if (path.endsWith('/labels')) return jsonResponse({ tournamentId: demo, teams: [], tasks: [{ taskId, name: 'Задача турнира' }] });
     if (path.includes('/me/views?')) return jsonResponse({ tournamentId: demo, items: [] });
     if (path.endsWith('/results')) return jsonResponse({ tournamentId: demo, results: [{
-      resultId: 'r', resultVersion: '1', taskId, publicationId: 'p', outcome: 'Incorrect', score: '0',
+      resultId: 'r', resultVersion: '1', taskId, publicationId: 'p', outcome, score: '0',
       appealAvailabilityHint: 'NotAuthoritative',
     }] });
     if (path.endsWith('/material') && init?.method === 'GET') return material();
@@ -168,6 +175,28 @@ it('keeps the task visible during a paper failure and retries the original photo
 it('does not request a paper for a mismatched result version', async () => {
   const material = vi.fn();
   preview('task', material, '2');
-  await screen.findByText('Загрузить бланк ещё раз');
+  await screen.findByText('Проверить оценку ещё раз');
+  expect(screen.queryByRole('button', { name: 'Подать апелляцию' })).toBeNull();
   expect(material).not.toHaveBeenCalled();
+});
+
+it('blocks direct links to correct results before loading the paper or submitting', async () => {
+  const material = vi.fn();
+  const fetcher = preview('task', material, '1', 'Correct');
+  await screen.findByText('Задача решена правильно. Апелляция недоступна.');
+  expect(screen.queryByRole('button', { name: 'Подать апелляцию' })).toBeNull();
+  expect(material).not.toHaveBeenCalled();
+  expect(fetcher.mock.calls.every(([, init]) => init?.method === 'GET')).toBe(true);
+});
+
+it('removes submission after the server rejects an already correct result', async () => {
+  setup(async (_, init) => init?.method === 'POST'
+    ? new Response(JSON.stringify({ type: 'about:blank', title: 'Conflict', status: 409,
+      code: 'ResultAlreadyCorrect', correlationId: 'ref' }), { status: 409, headers: { 'Content-Type': 'application/problem+json' } })
+    : jsonResponse({ tournamentId: 't', items: [] }));
+  const submit = await screen.findByRole('button', { name: 'Подать апелляцию' });
+  await waitFor(() => expect(submit).toBeEnabled());
+  fireEvent.click(submit);
+  await screen.findByText('Задача решена правильно. Апелляция недоступна.');
+  expect(screen.queryByRole('button', { name: /Подать апелляцию|Повторить подачу/ })).toBeNull();
 });

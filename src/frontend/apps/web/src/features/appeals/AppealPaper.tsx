@@ -5,17 +5,41 @@ import { demoTask } from '../checking/demoTasks';
 import { readTeamResults } from '../results/TeamResults';
 import type { TournamentLabels } from '../results/standings';
 
+type Selection = { tournament: string; resultId: string; version: string };
+type Result = ReturnType<typeof readTeamResults>['results'][number];
+
+export function useAppealResult({ tournament, resultId, version }: Selection, enabled: boolean) {
+  const { session } = useSession();
+  const [result, setResult] = useState<Result>();
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!enabled) return;
+    const workspace = session.workspace();
+    const abort = new AbortController();
+    const { signal } = abort;
+    void workspace.client('/api/v1/results').get<unknown>(
+      '/me/tournaments/' + encodeURIComponent(tournament) + '/results', { signal })
+      .then(({ data }) => {
+        if (signal.aborted) return;
+        const selected = readTeamResults(data, tournament).results.find(r => r.resultId === resultId);
+        if (!selected || selected.resultVersion !== version) { setFailed(true); return; }
+        setResult(selected);
+      }).catch(() => { if (!signal.aborted) setFailed(true); });
+    return () => abort.abort();
+  }, [session, tournament, resultId, version, enabled, attempt]);
+  return { result, failed, reload: () => { setFailed(false); setAttempt(n => n + 1); } };
+}
+
 type Props = {
   tournament: string;
   team: string;
-  resultId: string;
-  version: string;
+  taskId: string;
   standings: TournamentLabels | undefined;
 };
 
-export function AppealPaper({ tournament, team, resultId, version, standings }: Props) {
+export function AppealPaper({ tournament, team, taskId, standings }: Props) {
   const { session } = useSession();
-  const [taskId, setTaskId] = useState<string>();
   const [text, setText] = useState<string>();
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -26,29 +50,23 @@ export function AppealPaper({ tournament, team, resultId, version, standings }: 
     async function load() {
       const workspace = session.workspace();
       const base = '/me/tournaments/' + encodeURIComponent(tournament);
-      const mine = await workspace.client('/api/v1/results').get<unknown>(base + '/results', { signal });
-      if (signal.aborted) return;
-      const result = readTeamResults(mine.data, tournament).results.find(r =>
-        r.resultId === resultId && r.resultVersion === version);
-      if (!result) { setFailed(true); return; }
-      setTaskId(result.taskId);
       const material = await workspace.client('/api/v1/checking').text(
-        base + '/tasks/' + encodeURIComponent(result.taskId) + '/material', { signal });
+        base + '/tasks/' + encodeURIComponent(taskId) + '/material', { signal });
       if (signal.aborted) return;
       if (material.data?.trim()) setText(material.data);
       else setFailed(true);
     }
     void load().catch(() => { if (!signal.aborted) setFailed(true); });
     return () => abort.abort();
-  }, [session, tournament, resultId, version, attempt]);
+  }, [session, tournament, taskId, attempt]);
 
-  const task = import.meta.env.DEV && taskId && demoTask(tournament, taskId);
+  const task = import.meta.env.DEV && demoTask(tournament, taskId);
   const name = standings?.tasks.find(t => t.taskId === taskId)?.name;
   return <div className="appeal-paper">
-    {taskId && <div>
+    <div>
       <h3>{name ?? 'Задача'}</h3>
       {task && <p>{task.statement}</p>}
-    </div>}
+    </div>
     <div>
       <h3>Ваш бланк</h3>
       {failed ? <>
@@ -57,7 +75,7 @@ export function AppealPaper({ tournament, team, resultId, version, standings }: 
           setFailed(false);
           setAttempt(n => n + 1);
         }}>Загрузить бланк ещё раз</button>
-      </> : taskId && text
+      </> : text
         ? <AnswerSheet paper={{ tournamentId: tournament, teamId: team, taskId }} text={text}/>
         : <p role="status">Загружаем бланк…</p>}
     </div>

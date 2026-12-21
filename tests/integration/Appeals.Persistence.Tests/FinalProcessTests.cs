@@ -15,8 +15,8 @@ public partial class StorageTests
             producer = "Results", occurredAt = DateTime.UtcNow, aggregateType = "EvaluationReceipt", aggregateId = check, aggregateVersion = "1", correlationId = a.AppealId, causationId = Guid.NewGuid(),
             payload = new { evaluationId = check, kind = "Appeal", reviewerId = attempt.ReviewerId, assignmentId = assignment, evaluationDecisionOrigin = "AppealReview",
                 solutionId = row.SolutionId, materialVersionId = row.MaterialVersionId, tournamentId = row.TournamentId, teamId = row.TeamId, taskId = row.TaskId,
-                resultId = row.ResultId, expectedResultVersion = "1", resultVersion = changed ? "2" : "1", previousOutcome = "Correct", outcome = changed ? "Incorrect" : "Correct",
-                previousScore = "10", score = changed ? "0" : "10", scoreRuleVersion = "1", changed, appliedAt = DateTime.UtcNow, publicationState = "Published",
+                resultId = row.ResultId, expectedResultVersion = "1", resultVersion = changed ? "2" : "1", previousOutcome = "Incorrect", outcome = changed ? "Correct" : "Incorrect",
+                previousScore = "0", score = changed ? "10" : "0", scoreRuleVersion = "1", changed, appliedAt = DateTime.UtcNow, publicationState = "Published",
                 basePublicationId = row.BasePublicationId, publicationId = changed ? Guid.NewGuid() : row.BasePublicationId, appealId = row.AppealId,
                 recheckRequestId = attempt.RequestId, baseCheckId = row.BaseCheckId, selectedReviewerId = attempt.ReviewerId } });
     }
@@ -24,7 +24,7 @@ public partial class StorageTests
     {
         var node = JsonNode.Parse(assigned.GetRawText())!; node["messageId"] = Guid.NewGuid(); node["messageType"] = "matigr.checking.check-completed"; node["aggregateVersion"] = "2";
         var p = node["payload"]!.AsObject(); p.Remove("assignmentKind"); p.Remove("createdAt"); p.Remove("assignedAt");
-        p["baseCheckId"] = row.BaseCheckId; p["kind"] = "Appeal"; p["decisionOrigin"] = "AppealReview"; p["outcome"] = changed ? "Incorrect" : "Correct"; p["completedAt"] = DateTime.UtcNow;
+        p["baseCheckId"] = row.BaseCheckId; p["kind"] = "Appeal"; p["decisionOrigin"] = "AppealReview"; p["outcome"] = changed ? "Correct" : "Incorrect"; p["completedAt"] = DateTime.UtcNow;
         return JsonSerializer.SerializeToElement(node);
     }
     [Theory]

@@ -21,7 +21,7 @@ const seniorTaskId = await sql('checking', `SELECT s.task_id FROM checks c JOIN 
   ORDER BY c.completed_at LIMIT 1`);
 assert.ok(seniorTaskId, 'Run the V2 primary senior verdict scenario before this gate');
 const candidates = process.env.ADMISSION_TEAM === 'team-gamma' ? own.results.filter(r => r.taskId !== seniorTaskId) : own.results;
-const candidate = candidates.find(r => r.outcome === 'Incorrect') ?? candidates[0]; assert.ok(candidate);
+const candidate = candidates.find(r => r.outcome === 'Incorrect'); assert.ok(candidate, 'Need an incorrect result for admission');
 const body = { resultId: candidate.resultId, expectedResultVersion: candidate.resultVersion };
 assert.equal((await call(foreign, '', body)).status, 403);
 assert.equal((await call(auth, '', { ...body, expectedResultVersion: String(BigInt(body.expectedResultVersion) + 1n) })).status, 409);

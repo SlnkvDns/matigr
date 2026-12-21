@@ -83,7 +83,7 @@ public class ResultsBasisClientTests
         var data = new Dictionary<string, object> { ["resultId"] = variant == "wrongResult" ? Guid.NewGuid() : basis.ResultId,
             ["resultVersion"] = variant == "wrongVersion" ? "9007199254740994" : "9007199254740993", ["tournamentId"] = basis.TournamentId,
             ["teamId"] = basis.TeamId, ["taskId"] = basis.TaskId, ["solutionId"] = basis.SolutionId, ["materialVersionId"] = basis.MaterialVersionId,
-            ["sourceCheckId"] = basis.BaseCheckId, ["decisionOrigin"] = "OrdinaryReview", ["outcome"] = "Correct", ["scoreRuleVersion"] = "1",
+            ["sourceCheckId"] = basis.BaseCheckId, ["decisionOrigin"] = "OrdinaryReview", ["outcome"] = basis.Outcome.ToString(), ["scoreRuleVersion"] = "1",
             ["publicationId"] = basis.PublicationId, ["publishedAt"] = basis.PublishedAt, ["publicationState"] = variant == "unpublished" ? "Pending" : "Published" };
         var calls = 0;
         try {

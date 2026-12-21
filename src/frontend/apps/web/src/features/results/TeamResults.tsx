@@ -72,7 +72,7 @@ function PrivateResults({ tournament, snapshotVersion, tasks }: TeamResultsProps
     {mine && mine.results.length === 0 && <p>Опубликованных результатов пока нет. Ожидайте завершения проверки.</p>}
     {mine && mine.results.length > 0 && <ul>{mine.results.map(r => <li key={r.taskId}>
       {tasks?.find(task => task.taskId === r.taskId)?.name ?? `Задача ${r.taskId}`}: {r.outcome === 'Correct' ? 'Правильно' : 'Неправильно'}, баллы: {r.score}.{' '}
-      <Link to={`/appeals?${new URLSearchParams({ tournamentId: tournament, resultId: r.resultId, expectedResultVersion: r.resultVersion })}`}>Перейти к апелляции</Link>
+      {r.outcome === 'Incorrect' && <Link to={`/appeals?${new URLSearchParams({ tournamentId: tournament, resultId: r.resultId, expectedResultVersion: r.resultVersion })}`}>Перейти к апелляции</Link>}
     </li>)}</ul>}
     {mine && <p>В списке показаны опубликованные результаты. Остальные задачи ожидают проверки. Допустимость подачи проверяет сервис апелляций.</p>}
   </section>;

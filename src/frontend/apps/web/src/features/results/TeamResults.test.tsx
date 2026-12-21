@@ -116,3 +116,13 @@ it.each(['privateField', 'wrongTournament', 'numericVersion', 'duplicateTask'])(
   if (variant === 'duplicateTask') value.results.push(value.results[0]);
   expect(() => readTeamResults(value, 't')).toThrow();
 });
+
+it('offers appeal links only for incorrect solutions in a mixed list', async () => {
+  const data = mine();
+  data.results.push({ ...data.results[0]!, resultId: 'correct', taskId: 'other', outcome: 'Correct', score: '10' });
+  vi.stubGlobal('fetch', async () => jsonResponse(data));
+  setup();
+  fireEvent.click(screen.getByText('Team A'));
+  expect(await screen.findByText(/Правильно, баллы: 10/)).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Перейти к апелляции' }).getAttribute('href')).toContain('resultId=r&');
+});

@@ -6,14 +6,14 @@ public class AppealTests
 {
     internal static readonly DateTimeOffset Now = DateTimeOffset.UtcNow;
     internal static PublishedBasis Basis() => new(Guid.NewGuid(), 1, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
-        Guid.NewGuid(), Guid.NewGuid(), DecisionOrigin.OrdinaryReview, Outcome.Correct, "1", Guid.NewGuid(), Now.AddMinutes(-1));
+        Guid.NewGuid(), Guid.NewGuid(), DecisionOrigin.OrdinaryReview, Outcome.Incorrect, "1", Guid.NewGuid(), Now.AddMinutes(-1));
     internal static Appeal Registered()
     {
         var b = Basis(); return Appeal.Register(Guid.NewGuid(), b, b.TeamId, new(b.TournamentId), Now, false);
     }
     internal static PublishedReceipt Receipt(Appeal a, bool changed = false) => new(Guid.NewGuid(), a.Attempt!.RequestId, a.Attempt.ReviewerId,
         a.Attempt.ReviewerId, Guid.NewGuid(), DecisionOrigin.AppealReview, null, a.Basis, changed ? 2 : 1,
-        changed ? Guid.NewGuid() : a.Basis.PublicationId, changed ? Outcome.Incorrect : a.Basis.Outcome, changed);
+        changed ? Guid.NewGuid() : a.Basis.PublicationId, changed ? Outcome.Correct : a.Basis.Outcome, changed);
     [Fact]
     public void Registration_is_manual_and_basis_is_immutable_with_permanent_quota()
     {

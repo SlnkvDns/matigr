@@ -28,11 +28,18 @@ public class AdmissionMatrixTests
         Assert.Equal(code, Assert.Throws<AppealRuleException>(() => Appeal.Register(Guid.NewGuid(), b, team, window, AppealTests.Now, change == "quota")).Message);
     }
     [Theory]
-    [InlineData(Outcome.Incorrect)]
-    [InlineData(Outcome.Correct)]
-    public void First_appeal_can_be_registered_for_a_senior_verdict(Outcome outcome)
+    [InlineData(DecisionOrigin.OrdinaryReview)]
+    [InlineData(DecisionOrigin.SeniorEscalation)]
+    public void Correct_result_cannot_be_appealed(DecisionOrigin origin)
     {
-        var basis = AppealTests.Basis() with { Origin = DecisionOrigin.SeniorEscalation, Outcome = outcome };
+        var basis = AppealTests.Basis() with { Origin = origin, Outcome = Outcome.Correct };
+        Assert.Equal("ResultAlreadyCorrect", Assert.Throws<AppealRuleException>(() =>
+            Appeal.Register(Guid.NewGuid(), basis, basis.TeamId, new(basis.TournamentId), AppealTests.Now, false)).Message);
+    }
+    [Fact]
+    public void First_appeal_can_be_registered_for_an_incorrect_senior_verdict()
+    {
+        var basis = AppealTests.Basis() with { Origin = DecisionOrigin.SeniorEscalation };
         var window = new SubmissionWindow(basis.TournamentId);
         Assert.Equal(AppealState.Registered, Appeal.Register(Guid.NewGuid(), basis, basis.TeamId, window, AppealTests.Now, false).State);
         Assert.Equal("AlreadyAppealed", Assert.Throws<AppealRuleException>(() =>
