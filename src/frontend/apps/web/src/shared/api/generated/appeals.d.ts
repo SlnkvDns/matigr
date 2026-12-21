@@ -91,7 +91,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Jury queue of appeals awaiting manual selection. Registered is the only queue state exposed by this operation; read access does not claim or reserve an appeal. */
+        /** @description Jury queue of appeals awaiting manual selection. Expired assignments come first, most recently returned first, followed by submissions in chronological order. Registered is the only queue state exposed by this operation; read access does not claim or reserve an appeal. */
         get: operations["getRegisteredAppeals"];
         put?: never;
         post?: never;

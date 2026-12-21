@@ -14,6 +14,7 @@ internal sealed class AppealRow
     public Guid BasePublicationId { get; set; }
     public Guid? FinalPublicationId { get; set; }
     public long WindowVersion { get; set; }
+    public DateTimeOffset? ReturnedAt { get; set; }
     public DateTimeOffset SubmittedAt { get; set; }
     public string Basis { get; set; } = "{}";
     public string Snapshot { get; set; } = "{}";

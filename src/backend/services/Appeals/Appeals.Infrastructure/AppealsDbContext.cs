@@ -65,7 +65,7 @@ public sealed class AppealsDbContext(DbContextOptions<AppealsDbContext> options)
             e.HasOne<SubmissionWindow>().WithMany().HasForeignKey(x => x.TournamentId).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<AttemptRow>(e => {
-            e.ToTable("selection_attempts", t => t.HasCheckConstraint("ck_attempt_state", "state IN ('Pending','Assigned','RejectedBusy','RejectedConflict')"));
+            e.ToTable("selection_attempts", t => t.HasCheckConstraint("ck_attempt_state", "state IN ('Pending','Assigned','RejectedBusy','RejectedConflict','Expired')"));
             e.HasKey(x => x.RequestId); e.HasIndex(x => x.AppealId).IsUnique().HasFilter("state IN ('Pending','Assigned')");
             e.HasOne<AppealRow>().WithMany().HasForeignKey(x => x.AppealId).OnDelete(DeleteBehavior.Restrict);
         });

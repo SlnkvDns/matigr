@@ -8,7 +8,7 @@ namespace Matigr.Appeals.Infrastructure;
 internal sealed class AppealWork(AppealsDbContext db) : IAppealWork
 {
     private const int QueuePageSize = 50;
-    private sealed record QueueCursor(Guid TournamentId, DateTimeOffset SubmittedAt, Guid AppealId);
+    private sealed record QueueCursor(Guid TournamentId, DateTimeOffset SubmittedAt, Guid AppealId, bool Returned = false);
 
     private static bool Jury(AppealActor actor, Guid tournament) => actor.Has("Jury", tournament) || actor.Has("Senior", tournament);
     private static bool Visible(AppealActor actor, AppealRow row) => Jury(actor, row.TournamentId)
@@ -21,14 +21,20 @@ internal sealed class AppealWork(AppealsDbContext db) : IAppealWork
         {
             if (own) throw new AppealOperationException(400, "InvalidRequest");
             var position = ReadCursor(cursor, tournament);
-            source = db.Appeals.FromSqlInterpolated($"""
+            source = position.Returned ? db.Appeals.FromSqlInterpolated($"""
                 SELECT * FROM appeals WHERE tournament_id = {tournament} AND state = 'Registered'
-                    AND (submitted_at, appeal_id) > ({position.SubmittedAt}, {position.AppealId})
+                    AND (returned_at IS NULL OR returned_at < {position.SubmittedAt}
+                        OR (returned_at = {position.SubmittedAt} AND appeal_id > {position.AppealId}))
+                """) : db.Appeals.FromSqlInterpolated($"""
+                SELECT * FROM appeals WHERE tournament_id = {tournament} AND state = 'Registered'
+                    AND returned_at IS NULL AND (submitted_at, appeal_id) > ({position.SubmittedAt}, {position.AppealId})
                 """);
         }
         var query = source.AsNoTracking().Where(x => x.TournamentId == tournament);
         query = own ? query.Where(x => x.TeamId == actor.TeamId) : query.Where(x => x.State == "Registered");
-        query = query.OrderBy(x => x.SubmittedAt).ThenBy(x => x.AppealId);
+        query = own ? query.OrderBy(x => x.SubmittedAt).ThenBy(x => x.AppealId)
+            : query.OrderByDescending(x => x.ReturnedAt.HasValue).ThenByDescending(x => x.ReturnedAt)
+                .ThenBy(x => x.ReturnedAt == null ? x.SubmittedAt : (DateTimeOffset?)null).ThenBy(x => x.AppealId);
         var rows = await (own ? query : query.Take(QueuePageSize + 1)).ToListAsync(ct);
         if (own && details)
         {
@@ -43,7 +49,7 @@ internal sealed class AppealWork(AppealsDbContext db) : IAppealWork
         if (own || rows.Count <= QueuePageSize) return new(200, JsonSerializer.Serialize(data, AppealStorage.Json));
         var last = rows[QueuePageSize - 1];
         var nextCursor = System.Buffers.Text.Base64Url.EncodeToString(
-            JsonSerializer.SerializeToUtf8Bytes(new QueueCursor(tournament, last.SubmittedAt, last.AppealId), AppealStorage.Json));
+            JsonSerializer.SerializeToUtf8Bytes(new QueueCursor(tournament, last.ReturnedAt ?? last.SubmittedAt, last.AppealId, last.ReturnedAt.HasValue), AppealStorage.Json));
         return new(200, JsonSerializer.Serialize(new { data.tournamentId, items, nextCursor }, AppealStorage.Json));
     }
 

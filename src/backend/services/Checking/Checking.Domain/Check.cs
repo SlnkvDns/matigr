@@ -12,7 +12,8 @@ public enum CheckState
     Assigned,
     SeniorQueued,
     SeniorAssigned,
-    Completed
+    Completed,
+    AppealQueued
 }
 
 public enum CheckOutcome
@@ -110,10 +111,11 @@ public sealed class Check
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(version);
         if (!Enum.IsDefined(kind) || (kind == CheckKind.Appeal) != (appeal is not null)
-            || escalationId == Guid.Empty || (kind == CheckKind.Appeal && escalationId is null))
+            || escalationId == Guid.Empty || (kind == CheckKind.Appeal && escalationId is null && version < 2))
             throw new ArgumentException("Invalid persisted queue state.");
         return new Check(checkId, solution, kind, reviewRevision,
-            escalationId is null ? CheckState.Queued : CheckState.SeniorQueued, appeal)
+            escalationId is not null ? CheckState.SeniorQueued
+                : kind == CheckKind.Appeal ? CheckState.AppealQueued : CheckState.Queued, appeal)
         { Version = version, EscalationId = escalationId };
     }
 

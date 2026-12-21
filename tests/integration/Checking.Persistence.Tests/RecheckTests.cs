@@ -11,7 +11,7 @@ namespace Checking.Persistence.Tests;
 public partial class StorageTests
 {
     [Fact]
-    public async Task Both_selected_and_senior_expiry_publish_the_return_to_the_same_senior_queue()
+    public async Task Selected_and_senior_expiry_allow_new_selection_of_the_same_check()
     {
         var request = await RecheckSeed();
         var senior = Guid.NewGuid();
@@ -28,25 +28,31 @@ public partial class StorageTests
             await work.ExpireAsync(default);
         }
         await Expire(first.AssignmentId);
+        var checkId = Guid.Parse(first.Check.CheckId);
+        Assert.Equal(CheckState.AppealQueued, (await db.Checks.SingleAsync(x => x.CheckId == checkId)).State);
+        var other = Guid.NewGuid();
+        await SeedScope(other, request.TournamentId);
+        var second = request with { RequestId = Guid.NewGuid(), RequestedReviewerId = other };
+        await Rechecks(db).HandleAsync(second, Guid.NewGuid(), "second");
+        var reviewer = Actor(other, request.TournamentId);
+        var current = (await work.MyAssignmentAsync(reviewer, default))!;
+        Assert.Equal(first.Check.CheckId, current.Check.CheckId);
+        await work.TransitionAsync(reviewer, checkId, Guid.Parse(current.AssignmentId), current.Capability, null, 3, "refuse", "trace", default);
+        await work.RecoverExpiredAppealsAsync(default);
         var actor = Actor(senior, request.TournamentId);
         var next = (await work.TakeNextAsync(actor, request.TournamentId, "senior", "take", "trace", default)).Assignment!;
         await Expire(next.AssignmentId);
         Assert.Null(await work.MyAssignmentAsync(actor, default));
-        var row = await db.Checks.SingleAsync(x => x.AppealId == request.AppealId);
-        Assert.Equal(CheckState.SeniorQueued, row.State);
+        await Rechecks(db).HandleAsync(request, Guid.NewGuid(), "duplicate");
+        Assert.Equal(CheckState.AppealQueued, (await db.Checks.SingleAsync(x => x.CheckId == checkId)).State);
         var messages = await db.Outbox.Where(x => x.CorrelationId == request.AppealId &&
             x.RoutingKey == "checking.recheck-escalated.v1").ToListAsync();
-        Assert.Equal(2, messages.Count);
-        foreach (var message in messages)
-        {
-            using var json = JsonDocument.Parse(message.Envelope);
-            var payload = json.RootElement.GetProperty("payload");
-            Assert.Equal(row.EscalationId, payload.GetProperty("escalationId").GetGuid());
-            Assert.Equal(request.RequestedReviewerId, payload.GetProperty("selectedReviewerId").GetGuid());
-            var expected = json.RootElement.GetProperty("aggregateVersion").GetString() == "2" ? first : next;
-            Assert.Equal(expected.AssignmentId, payload.GetProperty("releasedAssignmentId").GetString());
-            Assert.Equal(expected.ReviewerId, payload.GetProperty("releasedReviewerId").GetString());
-        }
+        Assert.Equal(2, messages.Count(m => JsonDocument.Parse(m.Envelope).RootElement.GetProperty("payload").TryGetProperty("returnToAppeals", out _)));
+        await Rechecks(db).HandleAsync(request with { RequestId = Guid.NewGuid() }, Guid.NewGuid(), "third");
+        var original = Actor(request.RequestedReviewerId, request.TournamentId);
+        var last = (await work.MyAssignmentAsync(original, default))!;
+        Assert.Equal("AppealReview", (await work.TransitionAsync(original, checkId, Guid.Parse(last.AssignmentId),
+            last.Capability, "Incorrect", 7, "complete", "trace", default)).DecisionOrigin);
     }
 
     [Fact]

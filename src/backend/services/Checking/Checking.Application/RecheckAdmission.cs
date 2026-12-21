@@ -2,8 +2,8 @@ using Matigr.Checking.Domain;
 
 namespace Matigr.Checking.Application;
 
-public sealed record ExistingRecheck(Guid CheckId, Guid SolutionId, AppealBasis Basis);
-public sealed record RecheckAdmissionDecision(string? Rejection = null, ExistingRecheck? Existing = null);
+public sealed record ExistingRecheck(Guid CheckId, Guid SolutionId, AppealBasis Basis, bool Returned = false);
+public sealed record RecheckAdmissionDecision(string? Rejection = null, ExistingRecheck? Existing = null, ExistingRecheck? Returning = null);
 
 public interface IRecheckEligibility
 {
@@ -27,19 +27,20 @@ public sealed class RecheckAdmission(IRecheckEligibility eligibility)
         if (existing is not null)
         {
             var basis = existing.Basis;
-            return existing.SolutionId != request.SolutionId || basis.BaseCheckId != request.BaseCheckId || basis.ResultId != request.ResultId
+            if (existing.SolutionId != request.SolutionId || basis.BaseCheckId != request.BaseCheckId || basis.ResultId != request.ResultId
                 || basis.BasePublicationId != request.PublicationId || basis.ExpectedResultVersion != request.ExpectedResultVersion
-                || basis.SelectedReviewerId != request.RequestedReviewerId || basis.BaseOutcome != request.BaseOutcome
-                ? new("AppealBasisConflict") : new(Existing: existing);
+                || (!existing.Returned && basis.SelectedReviewerId != request.RequestedReviewerId) || basis.BaseOutcome != request.BaseOutcome)
+                return new("AppealBasisConflict");
+            if (!existing.Returned) return new(Existing: existing);
         }
-        return await eligibility.IsReviewerBusyAsync(request.RequestedReviewerId, ct) ? new("ReviewerBusy") : new();
+        return await eligibility.IsReviewerBusyAsync(request.RequestedReviewerId, ct) ? new("ReviewerBusy") : new(Returning: existing);
     }
 
-    public static Check Assign(RecheckRequest request, SolutionReference source, Check baseCheck, long revision, DateTimeOffset now)
+    public static Check Assign(RecheckRequest request, SolutionReference source, Check baseCheck, long revision, DateTimeOffset now, Guid? checkId = null)
     {
         var basis = new AppealBasis(request.AppealId, request.RequestId, request.ResultId, request.ExpectedResultVersion,
             request.BaseCheckId, request.PublicationId, request.RequestedReviewerId, request.BaseOutcome);
-        return Check.CreateAppeal(Guid.NewGuid(), source, revision, basis, baseCheck, Guid.NewGuid(),
+        return Check.CreateAppeal(checkId ?? Guid.NewGuid(), source, revision, basis, baseCheck, Guid.NewGuid(),
             new(request.RequestedReviewerId, request.TournamentId, ReviewerRole.Reviewer), now);
     }
 }

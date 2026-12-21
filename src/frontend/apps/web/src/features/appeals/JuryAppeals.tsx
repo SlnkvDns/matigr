@@ -70,6 +70,12 @@ export function JuryAppeals({ tournament, standings }: { tournament: string; sta
         own = current.data?.check.checkId === view.checkId && current.data?.reviewerId === snapshot.profile?.subjectId;
       }
       if (generation !== detailSequence.current || abort.signal.aborted) return;
+      if (view.state === 'Registered' && !view.recheckRequestId && accepted.current?.appealId === id) {
+        accepted.current = undefined;
+        setSelection(undefined); setDetail(undefined); setOwnCheck(undefined);
+        void loadQueue(true);
+        return;
+      }
       setDetail(old => old?.view.appealId === id && BigInt(old.view.version) > BigInt(view.version) ? old : { view, own });
     } catch (e) { if (generation === detailSequence.current && !abort.signal.aborted) setError(e); }
     finally { if (detailAbort.current === abort) { detailAbort.current = undefined; setReadingDetail(false); } }

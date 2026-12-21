@@ -93,6 +93,17 @@ test('Selected assignment must belong to the selected reviewer and cannot invent
   for (const update of [{ reviewerId: 'different-reviewer' }, { escalationId: 'unexpected' }])
     assert.throws(() => validateMessage('RecheckAssigned', { ...selected, payload: { ...selected.payload, ...update } }));
 });
+test('A timeout releases either reviewer to Appeals without a senior escalation', () => {
+  const message = fixtures[6][2];
+  const { escalationId, ...released } = message.payload;
+  const payload = { ...released, returnToAppeals: true, releasedReviewerId: 'other' };
+  for (const name of ['RecheckEscalated', 'AppealsRecheckEscalated']) {
+    validateMessage(name, { ...message, payload });
+    assert.throws(() => validateMessage(name, { ...message, payload: { ...payload, escalationId } }));
+    assert.throws(() => validateMessage(name, { ...message, payload: released }));
+  }
+});
+
 test('RecheckEscalated releases the same selected reviewer and carries the same Check/attempt', () => {
   const message = fixtures[6][2];
   assert.throws(() => validateMessage('RecheckEscalated', { ...message, payload: { ...message.payload, releasedReviewerId: 'other' } }));

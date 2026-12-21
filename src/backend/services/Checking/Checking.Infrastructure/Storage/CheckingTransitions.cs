@@ -95,6 +95,7 @@ internal sealed partial class CheckingWork
         else
         {
             payload["releasedReviewerId"] = Id(a.ReviewerId); payload["releasedAssignmentId"] = Id(a.AssignmentId);
+            if (c.State == CheckState.AppealQueued) payload["returnToAppeals"] = true;
             payload["escalatedAt"] = Stamp(now);
         }
         if (c.EscalationId is { } escalation) payload["escalationId"] = Id(escalation);

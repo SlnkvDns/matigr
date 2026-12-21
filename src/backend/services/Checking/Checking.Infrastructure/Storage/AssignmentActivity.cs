@@ -42,6 +42,35 @@ internal sealed partial class CheckingWork : IAssignmentActivity
         return new(idle.TotalSeconds);
     }
 
+    // Older builds routed timeouts to senior review. Only recover checks whose latest
+    // transition was an expiry. Explicit refusals and subsequent assignments stay intact.
+    internal async Task RecoverExpiredAppealsAsync(CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var rows = await db.Checks.FromSqlRaw("""
+            SELECT c.* FROM checks c JOIN check_history h ON h.check_id=c.check_id AND h.version=c.version
+            WHERE c.kind='Appeal' AND c.state='SeniorQueued' AND h.transition_type='Expired'
+            ORDER BY h.occurred_at, c.check_id FOR UPDATE OF c
+            """).ToListAsync(ct);
+        foreach (var row in rows)
+        {
+            var assignment = await (from h in db.CheckHistory join a in db.Assignments on h.AssignmentId equals a.AssignmentId
+                where h.CheckId == row.CheckId && h.Version == row.Version && h.TransitionType == "Expired"
+                    && a.State == AssignmentState.Expired select a).SingleAsync(ct);
+            var now = clock.GetUtcNow();
+            row.State = CheckState.AppealQueued;
+            row.EscalationId = null;
+            db.CheckHistory.Add(new() { HistoryId = Guid.NewGuid(), CheckId = row.CheckId, Version = row.Version + 1,
+                TransitionType = "ReturnedToAppeals", AssignmentId = assignment.AssignmentId,
+                FromState = CheckState.SeniorQueued, ToState = row.State, OccurredAt = now });
+            await db.SaveChangesAsync(ct);
+            var source = await db.SolutionReferences.SingleAsync(s => s.SolutionId == row.SolutionId, ct);
+            TransitionFact(row, source, assignment, now, Id(Guid.NewGuid()));
+        }
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+    }
+
     internal async Task ExpireAsync(CancellationToken ct)
     {
         var before = clock.GetUtcNow() - Timeout;
@@ -59,10 +88,9 @@ internal sealed partial class CheckingWork : IAssignmentActivity
             var now = clock.GetUtcNow();
             if (a.State != AssignmentState.Active || now - (a.LastActivityAt ?? a.StartedAt) < Timeout) continue;
             var from = row.State;
-            // A selected appeal cannot be assigned to an arbitrary ordinary reviewer.
-            var escalate = row.Kind == CheckKind.Appeal && from == CheckState.Assigned;
-            if (escalate) row.EscalationId = Guid.NewGuid();
-            row.State = row.EscalationId is null ? CheckState.Queued : CheckState.SeniorQueued;
+            if (row.Kind == CheckKind.Appeal) row.EscalationId = null;
+            row.State = row.Kind == CheckKind.Appeal ? CheckState.AppealQueued
+                : row.EscalationId is null ? CheckState.Queued : CheckState.SeniorQueued;
             row.CurrentAssignmentId = null;
             a.State = AssignmentState.Expired;
             a.EndedAt = now;
@@ -70,7 +98,6 @@ internal sealed partial class CheckingWork : IAssignmentActivity
                 TransitionType = "Expired", AssignmentId = id, EscalationId = row.EscalationId,
                 FromState = from, ToState = row.State, OccurredAt = now });
             await db.SaveChangesAsync(ct);
-            // Releasing a senior assignment also changes the visible appeal back to SeniorQueued.
             if (row.Kind == CheckKind.Appeal)
             {
                 var source = await db.SolutionReferences.SingleAsync(s => s.SolutionId == row.SolutionId, ct);
@@ -86,13 +113,20 @@ public sealed class AssignmentExpiryWorker(IServiceScopeFactory scopes, ILogger<
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        var recovered = false;
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
-                await scope.ServiceProvider.GetRequiredService<CheckingWork>().ExpireAsync(stoppingToken);
+                var work = scope.ServiceProvider.GetRequiredService<CheckingWork>();
+                if (!recovered)
+                {
+                    await work.RecoverExpiredAppealsAsync(stoppingToken);
+                    recovered = true;
+                }
+                await work.ExpireAsync(stoppingToken);
             }
             catch (Exception e) when (!stoppingToken.IsCancellationRequested)
             {

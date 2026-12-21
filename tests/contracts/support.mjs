@@ -36,7 +36,7 @@ export function validateMessage(name, message, { producer = false } = {}) {
     assert.equal(payload.reviewerId, payload.selectedReviewerId, 'Selected reviewer mismatch');
   if (name.endsWith('CheckCompleted') && payload.decisionOrigin === 'AppealReview')
     assert.equal(payload.reviewerId, payload.selectedReviewerId, 'AppealReview reviewer mismatch');
-  if (name.endsWith('RecheckEscalated'))
+  if (name.endsWith('RecheckEscalated') && !payload.returnToAppeals)
     assert.equal(payload.releasedReviewerId, payload.selectedReviewerId, 'Released reviewer mismatch');
   if (producer) {
     // Producer output is restricted to declared fields; readers tolerate optional

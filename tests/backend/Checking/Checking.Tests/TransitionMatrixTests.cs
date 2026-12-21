@@ -18,7 +18,12 @@ public sealed partial class CheckTests
         var (s, r, senior) = Fixture();
         var c = Check.CreateInitial(Guid.NewGuid(), s);
         Assignment? a = null;
-        if (state != CheckState.Queued) a = c.Assign(Guid.NewGuid(), r, At(1));
+        if (state == CheckState.AppealQueued)
+        {
+            var basis = new AppealBasis(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1, c.CheckId, Guid.NewGuid(), r.ReviewerId, CheckOutcome.Incorrect);
+            c = Check.RestoreQueued(Guid.NewGuid(), s, CheckKind.Appeal, 2, 2, null, basis);
+        }
+        else if (state != CheckState.Queued) a = c.Assign(Guid.NewGuid(), r, At(1));
         if (state is CheckState.SeniorQueued or CheckState.SeniorAssigned)
             c.RefuseToSenior(a!.AssignmentId, r.ReviewerId, Guid.NewGuid(), At(2));
         if (state == CheckState.SeniorAssigned) a = c.Assign(Guid.NewGuid(), senior, At(3));

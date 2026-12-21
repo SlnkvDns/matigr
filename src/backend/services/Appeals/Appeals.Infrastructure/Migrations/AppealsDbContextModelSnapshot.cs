@@ -80,6 +80,10 @@ namespace Matigr.Appeals.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("state");
 
+                    b.Property<DateTimeOffset?>("ReturnedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("returned_at");
+
                     b.Property<DateTimeOffset>("SubmittedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("submitted_at");
@@ -169,7 +173,7 @@ namespace Matigr.Appeals.Infrastructure.Migrations
 
                     b.ToTable("selection_attempts", null, t =>
                         {
-                            t.HasCheckConstraint("ck_attempt_state", "state IN ('Pending','Assigned','RejectedBusy','RejectedConflict')");
+                            t.HasCheckConstraint("ck_attempt_state", "state IN ('Pending','Assigned','RejectedBusy','RejectedConflict','Expired')");
                         });
                 });
 

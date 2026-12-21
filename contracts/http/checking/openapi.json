@@ -618,7 +618,7 @@
         "tags": [
           "Checking"
         ],
-        "description": "Refuse only Assigned work: atomically close assignment, revoke capability, release reviewer and enqueue the SAME Check as SeniorQueued. This also applies to an appeal Check. SeniorAssigned cannot refuse again; no automatic release/return-to-general route.",
+        "description": "Refuse only Assigned work: atomically close assignment, revoke capability, release reviewer and enqueue the SAME Check as SeniorQueued. This also applies to an appeal Check. SeniorAssigned cannot refuse again. Idle appeal assignments return to the shared appeals queue after six minutes.",
         "x-permission": "Authenticated current assignment owner; valid assignmentId and capability",
         "responses": {
           "200": {
@@ -954,6 +954,7 @@
               "Assigned",
               "SeniorQueued",
               "SeniorAssigned",
+              "AppealQueued",
               "Completed"
             ]
           },

@@ -117,6 +117,9 @@
           "format": "date-time",
           "pattern": "Z$",
           "description": "UTC; not an ordering guarantee."
+        },
+        "returnToAppeals": {
+          "const": true
         }
       },
       "required": [
@@ -126,7 +129,6 @@
         "selectedReviewerId",
         "releasedReviewerId",
         "releasedAssignmentId",
-        "escalationId",
         "tournamentId",
         "teamId",
         "taskId",
@@ -158,6 +160,23 @@
             "requestId"
           ]
         }
+      },
+      "if": {
+        "required": [
+          "returnToAppeals"
+        ]
+      },
+      "then": {
+        "not": {
+          "required": [
+            "escalationId"
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "escalationId"
+        ]
       }
     }
   },

@@ -14,8 +14,10 @@ public partial class StorageTests
         await new AppealSubmission(db, new BasisReader(db, Published(seed))).SubmitAsync(new(Guid.NewGuid(), ["Team"], [seed.TournamentId], seed.TeamId), seed.ResultId, 1, "submit", default);
         return await db.Appeals.AsNoTracking().SingleAsync(x => x.TournamentId == seed.TournamentId);
     }
-    [Fact]
-    public async Task Registered_queue_uses_a_tournament_scoped_cursor_for_equal_submission_times()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(50)]
+    public async Task Registered_queue_pages_returns_first_then_equal_submission_times(int returned)
     {
         var seed = await NewAppeal();
         await using var db = fixture.Open();
@@ -24,7 +26,7 @@ public partial class StorageTests
             db.Appeals.Add(new() { AppealId = Guid.NewGuid(), TournamentId = seed.TournamentId, TeamId = Guid.NewGuid(),
                 TaskId = seed.TaskId, ResultId = Guid.NewGuid(), ExpectedResultVersion = 1, SolutionId = Guid.NewGuid(),
                 MaterialVersionId = Guid.NewGuid(), BaseCheckId = Guid.NewGuid(), BasePublicationId = Guid.NewGuid(),
-                WindowVersion = 1, SubmittedAt = timestamp });
+                WindowVersion = 1, SubmittedAt = timestamp, ReturnedAt = index < returned ? timestamp.AddSeconds(index) : null });
         await db.SaveChangesAsync();
         var work = new AppealWork(db);
         var actor = new AppealActor(Guid.NewGuid(), ["Jury"], [seed.TournamentId], null);
@@ -36,6 +38,12 @@ public partial class StorageTests
         Assert.False(second.RootElement.TryGetProperty("nextCursor", out _));
         var last = Assert.Single(second.RootElement.GetProperty("items").EnumerateArray()).GetProperty("appealId").GetGuid();
         Assert.DoesNotContain(last, firstIds);
+        if (returned > 0)
+        {
+            var priority = await db.Appeals.Where(x => x.TournamentId == seed.TournamentId && x.ReturnedAt != null)
+                .OrderByDescending(x => x.ReturnedAt).Select(x => x.AppealId).ToArrayAsync();
+            Assert.Equal(priority, firstIds);
+        }
         var other = Guid.NewGuid();
         var otherActor = new AppealActor(actor.SubjectId, ["Jury"], [other], null);
         Assert.Equal(400, (await Assert.ThrowsAsync<AppealOperationException>(() =>

@@ -3,7 +3,7 @@ namespace Matigr.Appeals.Domain;
 public enum AppealState { Registered, AcceptedAwaitingRecheck, RecheckPending, AwaitingSeniorReview, AwaitingResultApplication, Closed, NeedsResolution }
 public enum DecisionOrigin { OrdinaryReview, AppealReview, SeniorEscalation }
 public enum Outcome { Correct, Incorrect }
-public enum AttemptState { Pending, Assigned, RejectedBusy, RejectedConflict }
+public enum AttemptState { Pending, Assigned, RejectedBusy, RejectedConflict, Expired }
 public sealed class AppealRuleException(string code) : Exception(code);
 public sealed record PublishedBasis(Guid ResultId, long ResultVersion, Guid TournamentId, Guid TeamId, Guid TaskId,
     Guid SolutionId, Guid MaterialVersionId, Guid BaseCheckId, DecisionOrigin Origin, Outcome Outcome,
@@ -55,6 +55,15 @@ public sealed record Appeal(Guid AppealId, PublishedBasis Basis, DateTimeOffset 
         var busy = reason == "ReviewerBusy";
         return this with { State = busy ? AppealState.Registered : AppealState.NeedsResolution, Version = checked(Version + 1),
             Attempt = Attempt with { State = busy ? AttemptState.RejectedBusy : AttemptState.RejectedConflict }, Conflict = busy ? null : reason };
+    }
+    public Appeal ReturnToQueue(Guid request, Guid checkId, long checkVersion)
+    {
+        if (Attempt?.RequestId != request || Terminal || State is AppealState.AwaitingResultApplication or AppealState.Registered)
+            return this;
+        if (checkId == Guid.Empty || (Progress is not null && Progress.CheckId != checkId))
+            throw new AppealRuleException("RecheckCorrelationConflict");
+        if (Progress is not null && checkVersion <= Progress.CheckVersion) return this;
+        return this with { State = AppealState.Registered, Version = checked(Version + 1), Attempt = null, Progress = null };
     }
     private void Correlate(ReviewProgress fact)
     {

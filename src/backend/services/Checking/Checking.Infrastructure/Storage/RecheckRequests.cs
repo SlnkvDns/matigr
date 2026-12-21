@@ -73,26 +73,36 @@ internal sealed class RecheckRequests(CheckingDbContext db, StorageProtection pr
         var baseCheck = Check.RestoreAssigned(basis.CheckId, snapshot, basis.Kind, basis.ReviewRevision, basis.Version - 1, basis.EscalationId, null,
             baseAssignment.AssignmentId, new(baseAssignment.ReviewerId, basis.TournamentId, baseAssignment.Role), baseAssignment.StartedAt);
         baseCheck.Complete(baseAssignment.AssignmentId, baseAssignment.ReviewerId, basis.Outcome!.Value, basis.CompletedAt!.Value);
-        var revision = checked(await db.Checks.Where(x => x.SolutionId == s.SolutionId).MaxAsync(x => x.ReviewRevision, ct) + 1);
-        var check = RecheckAdmission.Assign(request, snapshot, baseCheck, revision, now);
+        var returning = admission.Returning is { } prior
+            ? await db.Checks.SingleAsync(x => x.CheckId == prior.CheckId && x.State == CheckState.AppealQueued, ct) : null;
+        var revision = returning?.ReviewRevision ?? checked(await db.Checks.Where(x => x.SolutionId == s.SolutionId).MaxAsync(x => x.ReviewRevision, ct) + 1);
+        var check = RecheckAdmission.Assign(request, snapshot, baseCheck, revision, now, returning?.CheckId);
+        var version = returning is null ? check.Version : checked(returning.Version + 1);
         checkId = check.CheckId; var assignment = check.CurrentAssignment!;
         var capability = protection.IssueCapability(assignment.AssignmentId, request.RequestedReviewerId);
-        db.Checks.Add(new() { CheckId = check.CheckId, SolutionId = s.SolutionId, TournamentId = s.TournamentId, Kind = CheckKind.Appeal,
+        if (returning is not null)
+        {
+            returning.State = check.State;
+            returning.RecheckRequestId = request.RequestId;
+            returning.SelectedReviewerId = request.RequestedReviewerId;
+            returning.CurrentAssignmentId = assignment.AssignmentId;
+        }
+        else db.Checks.Add(new() { CheckId = check.CheckId, SolutionId = s.SolutionId, TournamentId = s.TournamentId, Kind = CheckKind.Appeal,
             ReviewRevision = revision, State = check.State, Version = check.Version, CreatedAt = now, CurrentAssignmentId = assignment.AssignmentId,
             AppealId = request.AppealId, RecheckRequestId = request.RequestId, ResultId = request.ResultId, ExpectedResultVersion = request.ExpectedResultVersion,
             BaseCheckId = request.BaseCheckId, BasePublicationId = request.PublicationId, SelectedReviewerId = request.RequestedReviewerId, BaseOutcome = request.BaseOutcome });
         db.Assignments.Add(new() { AssignmentId = assignment.AssignmentId, CheckId = check.CheckId, ReviewerId = request.RequestedReviewerId,
             TournamentId = s.TournamentId, Role = ReviewerRole.Reviewer, State = AssignmentState.Active, StartedAt = now,
             CapabilityHash = capability.Hash, CapabilityCiphertext = capability.Ciphertext });
-        db.CheckHistory.Add(new() { HistoryId = Guid.NewGuid(), CheckId = check.CheckId, Version = check.Version, TransitionType = "AppealAssigned",
+        db.CheckHistory.Add(new() { HistoryId = Guid.NewGuid(), CheckId = check.CheckId, Version = version, FromState = returning is null ? null : CheckState.AppealQueued, TransitionType = "AppealAssigned",
             ActorId = request.RequestedReviewerId, AssignmentId = assignment.AssignmentId, ToState = check.State, OccurredAt = now });
         response = JsonSerializer.Serialize(new { messageId = Id(Guid.NewGuid()), messageType = "matigr.checking.recheck-assigned", schemaVersion = 1,
-            producer = "Checking", occurredAt = Stamp(now), aggregateType = "Check", aggregateId = Id(check.CheckId), aggregateVersion = Num(check.Version),
+            producer = "Checking", occurredAt = Stamp(now), aggregateType = "Check", aggregateId = Id(check.CheckId), aggregateVersion = Num(version),
             correlationId = correlation, causationId = Id(messageId), payload = new { appealId = Id(request.AppealId), recheckRequestId = Id(request.RequestId),
                 checkId = Id(check.CheckId), selectedReviewerId = reviewer, reviewerId = reviewer, assignmentId = Id(assignment.AssignmentId), assignmentKind = "Selected",
                 solutionId = Id(s.SolutionId), materialVersionId = Id(s.MaterialVersionId), tournamentId = Id(s.TournamentId), teamId = Id(s.TeamId), taskId = Id(s.TaskId),
                 resultId = Id(request.ResultId), publicationId = Id(request.PublicationId), expectedResultVersion = Num(request.ExpectedResultVersion),
-                reviewRevision = Num(revision), createdAt = Stamp(now), assignedAt = Stamp(now) } }, CheckingJson.Options);
+                reviewRevision = Num(revision), createdAt = Stamp(returning?.CreatedAt ?? now), assignedAt = Stamp(now) } }, CheckingJson.Options);
         await Persist(response, "Assigned", null, checkId); return new(true);
 
         async Task Persist(string envelope, string outcome, string? code, Guid? assignedCheck)

@@ -159,7 +159,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Refuse only Assigned work: atomically close assignment, revoke capability, release reviewer and enqueue the SAME Check as SeniorQueued. This also applies to an appeal Check. SeniorAssigned cannot refuse again; no automatic release/return-to-general route. */
+        /** @description Refuse only Assigned work: atomically close assignment, revoke capability, release reviewer and enqueue the SAME Check as SeniorQueued. This also applies to an appeal Check. SeniorAssigned cannot refuse again. Idle appeal assignments return to the shared appeals queue after six minutes. */
         post: operations["refuseCheck"];
         delete?: never;
         options?: never;
@@ -266,7 +266,7 @@ export interface components {
             taskId: components["schemas"]["OpaqueId"];
             kind: components["schemas"]["Kind"];
             /** @enum {string} */
-            state: "Queued" | "Assigned" | "SeniorQueued" | "SeniorAssigned" | "Completed";
+            state: "Queued" | "Assigned" | "SeniorQueued" | "SeniorAssigned" | "AppealQueued" | "Completed";
             version: components["schemas"]["PositiveVersion"];
             reviewRevision: components["schemas"]["PositiveVersion"];
             createdAt: components["schemas"]["UtcTimestamp"];

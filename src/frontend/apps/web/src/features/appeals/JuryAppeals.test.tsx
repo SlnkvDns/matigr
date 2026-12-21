@@ -53,6 +53,24 @@ it('queue read never claims; 202 stays pending until server detail and exact own
   owner = true; fireEvent.click(screen.getByText('Обновить статус'));
   expect(await screen.findByRole('link', { name: 'Открыть перепроверку' })).toHaveAttribute('href', '/checking'); expect(posts).toHaveLength(1);
 });
+it('restores a timed-out selection to the shared queue without a busy retry or automatic claim', async () => {
+  let expired = false; let posts = 0;
+  setup(vi.fn(async (url, init) => {
+    if (init?.method === 'POST') { posts++; return jsonResponse({ appealId: 'a', state: 'AcceptedAwaitingRecheck', version: '2' }, 202); }
+    if (String(url).includes('/tournaments/')) return jsonResponse({ tournamentId: 't',
+      items: expired ? [{ ...item(), version: '4' }] : posts ? [] : [item()] });
+    if (String(url).includes('/checking/')) return new Response(null, { status: 204 });
+    return jsonResponse(expired ? { ...detail('Registered', '4'), recheckRequestId: undefined }
+      : { ...detail('RecheckPending', '3'), checkId: 'check' });
+  }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Взять на перепроверку' }));
+  await screen.findByText('На перепроверке');
+  expired = true;
+  fireEvent.click(screen.getByText('Обновить статус'));
+  expect(await screen.findByRole('button', { name: 'Взять на перепроверку' })).toBeEnabled();
+  expect(screen.queryByText('Взять снова')).toBeNull();
+  expect(posts).toBe(1);
+});
 it('confirmed busy permits a new explicit manual choice of the same Appeal with a fresh key and current ETag', async () => {
   const posts: RequestInit[] = [];
   setup(vi.fn(async (url, init) => {

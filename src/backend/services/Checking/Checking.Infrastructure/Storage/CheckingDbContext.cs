@@ -29,8 +29,12 @@ public sealed class CheckingDbContext(DbContextOptions<CheckingDbContext> option
                 throw new InvalidOperationException("Completed checks are immutable.");
             string[] immutable = [nameof(CheckRow.SolutionId), nameof(CheckRow.TournamentId), nameof(CheckRow.Kind),
                 nameof(CheckRow.ReviewRevision), nameof(CheckRow.CreatedAt), nameof(CheckRow.AppealId),
-                nameof(CheckRow.RecheckRequestId), nameof(CheckRow.ResultId), nameof(CheckRow.ExpectedResultVersion),
-                nameof(CheckRow.BaseCheckId), nameof(CheckRow.BasePublicationId), nameof(CheckRow.SelectedReviewerId), nameof(CheckRow.BaseOutcome)];
+                nameof(CheckRow.ResultId), nameof(CheckRow.ExpectedResultVersion),
+                nameof(CheckRow.BaseCheckId), nameof(CheckRow.BasePublicationId), nameof(CheckRow.BaseOutcome)];
+            var reselecting = entry.Property(x => x.State).OriginalValue == Domain.CheckState.AppealQueued
+                && entry.Entity.State == Domain.CheckState.Assigned;
+            if (!reselecting && (entry.Property(x => x.SelectedReviewerId).IsModified || entry.Property(x => x.RecheckRequestId).IsModified))
+                throw new InvalidOperationException("Only a returned appeal can be selected again.");
             if (immutable.Any(name => entry.Property(name).IsModified))
                 throw new InvalidOperationException("A check's solution and appeal basis are immutable.");
             entry.Entity.Version = checked(entry.OriginalValues.GetValue<long>(nameof(CheckRow.Version)) + 1);
@@ -78,7 +82,7 @@ public sealed class CheckingDbContext(DbContextOptions<CheckingDbContext> option
                       AND base_check_id <> check_id AND base_publication_id IS NOT NULL AND selected_reviewer_id IS NOT NULL
                       AND base_outcome IS NOT NULL AND base_outcome IN ('Correct', 'Incorrect') AND state <> 'Queued')
                     """);
-                t.HasCheckConstraint("ck_check_state", "state IN ('Queued','Assigned','SeniorQueued','SeniorAssigned','Completed')");
+                t.HasCheckConstraint("ck_check_state", "state IN ('Queued','Assigned','SeniorQueued','SeniorAssigned','Completed') OR (state = 'AppealQueued' AND kind = 'Appeal' AND escalation_id IS NULL)");
                 t.HasCheckConstraint("ck_check_assignment", "(state IN ('Assigned','SeniorAssigned','Completed')) = (current_assignment_id IS NOT NULL)");
                 t.HasCheckConstraint("ck_check_completion", """
                     (state = 'Completed' AND outcome IS NOT NULL AND outcome IN ('Correct','Incorrect')

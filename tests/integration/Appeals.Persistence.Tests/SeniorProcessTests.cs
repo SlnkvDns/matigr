@@ -34,6 +34,8 @@ public partial class StorageTests
         assigned["payload"]!["assignmentKind"] = "SeniorEscalation"; assigned["payload"]!["escalationId"] = escalation;
         var release = Escalated(row, selected, escalation);
         var expired = JsonNode.Parse(release.GetRawText())!;
+        expired["payload"]!.AsObject().Remove("escalationId");
+        expired["payload"]!["returnToAppeals"] = true;
         expired["messageId"] = Guid.NewGuid(); expired["aggregateVersion"] = "4";
         expired["payload"]!["releasedReviewerId"] = senior; expired["payload"]!["releasedAssignmentId"] = assignment;
         await using var db = fixture.Open();
@@ -42,11 +44,20 @@ public partial class StorageTests
         await process.HandleAsync(release, default);
         if (!late) await process.HandleAsync(JsonSerializer.SerializeToElement(assigned), default);
         await process.HandleAsync(JsonSerializer.SerializeToElement(expired), default);
-        if (late) await process.HandleAsync(JsonSerializer.SerializeToElement(assigned), default);
+
         var saved = AppealStorage.Read(await db.Appeals.AsNoTracking().SingleAsync(x => x.AppealId == row.AppealId));
-        Assert.Equal(4, saved.Progress!.CheckVersion);
-        Assert.Null(saved.Progress.AssignmentId);
-        Assert.Equal("SeniorQueued", AppealStorage.ViewFields(saved)["reviewState"]);
+        Assert.Null(saved.Progress);
+        Assert.Null(saved.Attempt);
+        Assert.Equal("Registered", saved.State.ToString());
+        Assert.Equal("Expired", (await db.Attempts.SingleAsync(x => x.AppealId == row.AppealId)).State);
+        var other = Guid.NewGuid();
+        var claim = await new AppealWork(db).ClaimAsync(new(other, ["Jury"], [row.TournamentId], null),
+            row.AppealId, saved.Version, "reclaim", default);
+        Assert.Equal(202, claim.Status);
+        if (late) await process.HandleAsync(JsonSerializer.SerializeToElement(assigned), default);
+        var reclaimed = AppealStorage.Read(await db.Appeals.AsNoTracking().SingleAsync(x => x.AppealId == row.AppealId));
+        Assert.Equal(other, reclaimed.Attempt!.ReviewerId);
+        Assert.Equal(saved.SubmittedAt, reclaimed.SubmittedAt);
     }
 
     [Theory]

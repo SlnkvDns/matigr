@@ -275,7 +275,7 @@ namespace Checking.Infrastructure.Storage.Migrations
 
                             t.HasCheckConstraint("ck_check_ordinary", "state NOT IN ('Queued','Assigned') OR escalation_id IS NULL");
 
-                            t.HasCheckConstraint("ck_check_state", "state IN ('Queued','Assigned','SeniorQueued','SeniorAssigned','Completed')");
+                            t.HasCheckConstraint("ck_check_state", "state IN ('Queued','Assigned','SeniorQueued','SeniorAssigned','Completed') OR (state = 'AppealQueued' AND kind = 'Appeal' AND escalation_id IS NULL)");
 
                             t.HasCheckConstraint("ck_check_version", "version > 0 AND review_revision > 0");
                         });

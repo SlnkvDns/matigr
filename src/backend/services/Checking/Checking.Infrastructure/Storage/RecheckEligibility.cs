@@ -14,7 +14,7 @@ internal sealed class RecheckEligibility(CheckingDbContext db) : IRecheckEligibi
         var row = await db.Checks.AsNoTracking().SingleOrDefaultAsync(x => x.AppealId == appeal, ct);
         return row is null ? null : new(row.CheckId, row.SolutionId, new(appeal, row.RecheckRequestId!.Value,
             row.ResultId!.Value, row.ExpectedResultVersion!.Value, row.BaseCheckId!.Value,
-            row.BasePublicationId!.Value, row.SelectedReviewerId!.Value, row.BaseOutcome!.Value));
+            row.BasePublicationId!.Value, row.SelectedReviewerId!.Value, row.BaseOutcome!.Value), row.State == CheckState.AppealQueued);
     }
 
     public Task<bool> IsReviewerBusyAsync(Guid reviewer, CancellationToken ct) =>

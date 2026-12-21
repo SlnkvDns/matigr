@@ -72,9 +72,12 @@ internal sealed partial class AppealProcess(AppealsDbContext db) : IInboundHandl
             catch (InvalidMessageException) { AppealsMetrics.Conflicts.Add(1); throw; }
         }
         if (next != before) {
-            AppealStorage.Update(row, next); attempt.State = next.Attempt!.State.ToString(); attempt.ReasonCode = next.Conflict;
+            AppealStorage.Update(row, next);
+            attempt.State = (next.Attempt?.State ?? AttemptState.Expired).ToString();
+            attempt.ReasonCode = next.Conflict;
+            if (next.Attempt is null) row.ReturnedAt = DateTimeOffset.UtcNow;
             db.History.Add(new() { HistoryId = Guid.NewGuid(), AppealId = appeal, Version = next.Version, State = next.State.ToString(),
-                RequestId = request, CheckId = next.Progress?.CheckId ?? next.Receipt?.EvaluationId ?? next.Rejection?.EvaluationId, Snapshot = row.Snapshot, OccurredAt = DateTimeOffset.UtcNow });
+                RequestId = request, CheckId = next.Progress?.CheckId ?? next.Receipt?.EvaluationId ?? next.Rejection?.EvaluationId ?? before.Progress?.CheckId, Snapshot = row.Snapshot, OccurredAt = DateTimeOffset.UtcNow });
         }
         db.Inbox.Add(new() { Consumer = Consumer, MessageId = message, PayloadHash = hash, ProcessedAt = DateTimeOffset.UtcNow });
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);

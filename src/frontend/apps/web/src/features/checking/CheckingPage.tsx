@@ -143,7 +143,9 @@ export function CheckingPage() {
     {!permitted ? <p>Для проверки войдите как член жюри.</p> : <div className="checking-work">
       {current?.startedAt && <Presence id={current.assignmentId} key={current.assignmentId} expired={() => {
         setCurrent(undefined); setMaterial(undefined); setPending(undefined);
-        setNotice('Назначение завершено. Обновляем очередь.');
+        setNotice(current.check.kind === 'Appeal'
+          ? 'Время перепроверки истекло. Апелляция возвращается в начало общей очереди апелляций.'
+          : 'Назначение завершено. Обновляем очередь.');
         window.setTimeout(() => { if (active.current) void load(); }, 2300);
       }}/>}
       {mode !== 'previous' && <nav className="review-tabs" aria-label="Режим проверки">
