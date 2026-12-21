@@ -270,7 +270,7 @@ export function ReviewHistory({ tournament, standings, previous, onReturn }: {
       <div className="review-line"><div><strong>{name(row)}</strong>
         <div className="review-meta">{row.check.kind === 'Appeal' ? 'Перепроверка' : 'Первичная проверка'} · {author(row.reviewerId)} · {time(row.completedAt)}{row.versions.length > 1 && ' · Исправлено'}</div></div>
         <div className="checking-actions">
-          <span className={'review-grade ' + row.outcome}>{label(row.outcome)}</span>
+          <span className={'review-grade ' + row.outcome}>{previous && 'Текущая оценка: '}{label(row.outcome)}</span>
           {!previous && <button aria-expanded={expanded === row.check.checkId} onClick={() => setExpanded(expanded === row.check.checkId ? '' : row.check.checkId)}>
             {expanded === row.check.checkId ? 'Свернуть' : 'Показать бланк'}</button>}
           {row.blocked ? <strong>Подана апелляция · правки закрыты</strong> : row.versions.length === 0 ? 'Публикация…' :

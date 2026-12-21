@@ -59,6 +59,7 @@ it.each([
   expect(screen.queryByText(statement)).toBeNull();
   expect(screen.getByText('Правильный ответ').parentElement).toHaveTextContent(number === 1 ? '32 и 67' : 'Большее число кратно меньшему');
   expect(photo).toBeVisible();
+  expect(photo.closest('button')!.nextElementSibling).toHaveTextContent('Правильный ответ');
   expect(fetcher.mock.calls.some(([url, init]) =>
     url.endsWith('/checks/check/material') && new Headers(init.headers).has('Authorization'))).toBe(true);
 });
@@ -232,6 +233,8 @@ it('corrects the previous grade in place and keeps the current assignment', asyn
   expect(screen.queryByText(/двузначные натуральные числа/)).toBeNull();
   expect(screen.getByText('Правильный ответ').parentElement).toHaveTextContent('32 и 67');
   expect(paper).toBeVisible();
+  expect(paper.nextElementSibling).toHaveTextContent('Правильный ответ');
+  expect(screen.getByText('Текущая оценка: Неправильно')).toBeVisible();
   fireEvent.click(screen.getByText('Показать условие'));
   expect(screen.getByText(/двузначные натуральные числа/)).toBeVisible();
   const urls = fetcher.mock.calls.map(([url]) => url);
@@ -246,6 +249,7 @@ it('corrects the previous grade in place and keeps the current assignment', asyn
   expect(screen.getByText('<script>escaped</script>')).toBeVisible();
   fireEvent.click(screen.getByText('Предыдущая работа'));
   expect(await screen.findByText('Исправить на «Неправильно»')).toBeEnabled();
+  expect(screen.getByText('Текущая оценка: Правильно')).toBeVisible();
   fireEvent.click(screen.getByText('К текущей работе →'));
   expect(screen.getByText('Назначена вам')).toBeVisible();
   expect(changes).toHaveLength(1);

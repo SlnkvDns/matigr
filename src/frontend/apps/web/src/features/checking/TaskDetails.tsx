@@ -19,6 +19,5 @@ export function TaskDetails({ task, status, collapsed, onToggle }: Props) {
       <h3>Учебное условие</h3>
       <p>{task.statement}</p>
     </div>}
-    {task && <p className="checking-answer"><strong>Правильный ответ</strong> {task.answer}</p>}
   </>;
 }

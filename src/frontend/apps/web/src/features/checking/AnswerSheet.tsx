@@ -6,14 +6,17 @@ type Paper = { tournamentId: string; taskId: string; teamId: string };
 export function AnswerSheet({ paper, text }: { paper: Paper; text: string }) {
   const [unavailable, setUnavailable] = useState<string>();
   const dialog = useRef<HTMLDialogElement>(null);
-  const task = import.meta.env.DEV && isDemoMaterialPlaceholder(text) && demoTask(paper.tournamentId, paper.taskId);
-  if (import.meta.env.DEV && paper.taskId.startsWith('abcd0000-') && demoTask(paper.tournamentId, paper.taskId)) {
+  const task = import.meta.env.DEV && demoTask(paper.tournamentId, paper.taskId);
+  const answer = task && <p className="checking-answer"><strong>Правильный ответ</strong> {task.answer}</p>;
+  if (task && paper.taskId.startsWith('abcd0000-')) {
     const match = /^Демо-бланк № (\d+)\n(.+) = (\d+)$/.exec(text.trim());
-    if (match) return <div aria-label="Материал решения" className="demo-paper">
+    if (match) return <><div aria-label="Материал решения" className="demo-paper">
       № {match[1]}<p>{match[2]} = {match[3]}</p><div><b>Ответ</b> {match[3]}</div>
-    </div>;
+    </div>{answer}</>;
   }
-  if (!task) return <pre aria-label="Материал решения">{text}</pre>;
+  if (!task || !isDemoMaterialPlaceholder(text)) {
+    return <><pre aria-label="Материал решения">{text}</pre>{answer}</>;
+  }
   const first = paper.taskId.startsWith('acdc');
   const team = paper.teamId.startsWith('abcd0000-') ? Number(paper.teamId.slice(-3)) % 3 : paper.teamId.startsWith('dd00') ? 1 : paper.teamId.startsWith('7c49') ? 2 : 0;
   const lines = first ? [
@@ -27,14 +30,15 @@ export function AnswerSheet({ paper, text }: { paper: Paper; text: string }) {
   ][team]!;
   const file = ['alpha', 'beta', 'gamma'][team] + '-' + (first ? 1 : 2);
   const src = new URL(`./sheets/${file}.jpg`, import.meta.url).href;
-  if (unavailable === src) return <div aria-label="Материал решения">
+  if (unavailable === src) return <><div aria-label="Материал решения">
     <p>Фото не загрузилось. Текст с бланка</p><pre>{lines.join('\n')}</pre>
     <button onClick={() => setUnavailable(undefined)}>Загрузить фото ещё раз</button>
-  </div>;
+  </div>{answer}</>;
   const sheet = <img className="answer-sheet" src={src} width="1774" height="887"
     alt="Бланк ответа команды" onError={() => setUnavailable(src)} />;
   return <div aria-label="Материал решения">
     <button className="sheet-preview" aria-label="Увеличить бланк" onClick={() => dialog.current?.showModal()}>{sheet}</button>
+    {answer}
     <details key={src}><summary>Текст с бланка</summary><pre>{lines.join('\n')}</pre></details>
     <dialog ref={dialog} className="sheet-dialog">
       <button onClick={() => dialog.current?.close()}>Закрыть</button>{sheet}
