@@ -66,6 +66,34 @@ public partial class StorageTests
         using var after = JsonDocument.Parse((await work.ListAsync(actor, row.TournamentId, false, default)).Json);
         Assert.Empty(after.RootElement.GetProperty("items").EnumerateArray());
     }
+    [Theory]
+    [InlineData("Jury", "Senior")]
+    [InlineData("Senior", "Jury")]
+    public async Task Both_roles_can_claim_and_see_work_in_progress_without_reclaiming(string role, string otherRole)
+    {
+        var row = await RegisteredAppeal();
+        var actor = new AppealActor(Guid.NewGuid(), [role], [row.TournamentId], null);
+        var other = new AppealActor(Guid.NewGuid(), [otherRole], [row.TournamentId], null);
+        await using var db = fixture.Open();
+        var work = new AppealWork(db);
+        using var before = JsonDocument.Parse((await work.InProgressAsync(actor, row.TournamentId, default)).Json);
+        Assert.Empty(before.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal(202, (await work.ClaimAsync(actor, row.AppealId, 1, "claim", default)).Status);
+        foreach (var reader in new[] { actor, other })
+        {
+            using var active = JsonDocument.Parse((await work.InProgressAsync(reader, row.TournamentId, default)).Json);
+            var item = Assert.Single(active.RootElement.GetProperty("items").EnumerateArray());
+            Assert.Equal(row.AppealId, item.GetProperty("appealId").GetGuid());
+            Assert.Equal("AcceptedAwaitingRecheck", item.GetProperty("state").GetString());
+        }
+        Assert.Equal(409, (await Assert.ThrowsAsync<AppealOperationException>(() =>
+            work.ClaimAsync(other, row.AppealId, 2, "duplicate", default))).Status);
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppealOperationException>(() =>
+            work.InProgressAsync(actor, Guid.NewGuid(), default))).Status);
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppealOperationException>(() =>
+            work.InProgressAsync(new(Guid.NewGuid(), ["Team"], [row.TournamentId], row.TeamId), row.TournamentId, default))).Status);
+    }
+
     [Fact]
     public async Task Concurrent_two_jury_claims_have_one_attempt_history_transition_and_outbox()
     {

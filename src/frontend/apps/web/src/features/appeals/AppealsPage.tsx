@@ -21,7 +21,7 @@ export function AppealsPage() {
   const names = useStandingsLabels(team || jury ? tournament : '');
   return <Page title="Апелляции" description={jury ? 'Возьмите обращение команды и перепроверьте её решение.' : 'Подайте апелляцию по опубликованному результату и следите за её статусом.'}>
     {team ? <TeamAppeals key={JSON.stringify([tournament, query.get('resultId'), query.get('expectedResultVersion')])} tournament={tournament} standings={names} />
-      : jury ? <JuryAppeals tournament={tournament} standings={names} /> : <p>Для подачи апелляции войдите как команда.</p>}
+      : jury ? <JuryAppeals key={tournament} tournament={tournament} standings={names} /> : <p>Для подачи апелляции войдите как команда.</p>}
   </Page>;
 }
 function TeamAppeals({ tournament, standings }: { tournament: string; standings: TournamentLabels | undefined }) {

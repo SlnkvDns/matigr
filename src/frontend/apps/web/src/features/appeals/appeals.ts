@@ -9,10 +9,10 @@ export const states: Record<AppealSummary['state'], string> = {
 };
 export const exactVersion = (v: unknown): v is string => typeof v === 'string' && /^[1-9][0-9]*$/.test(v);
 export function reviewLabel(v: AppealView): string { return v.reviewState === 'SeniorAssigned' ? 'Перепроверка назначена старшему жюри' : v.reviewState === 'SeniorQueued' ? 'Перепроверка в очереди старшего жюри' : states[v.state]; }
-export function taskName(item: AppealSummary, standings: TournamentLabels | undefined) {
+export function taskName(item: Pick<AppealSummary, 'taskId'>, standings: TournamentLabels | undefined) {
   return standings?.tasks.find(task => task.taskId === item.taskId)?.name ?? `Задача ${item.taskId}`;
 }
-export function appealName(item: AppealSummary, standings: TournamentLabels | undefined) {
+export function appealName(item: Pick<AppealSummary, 'teamId' | 'taskId'>, standings: TournamentLabels | undefined) {
   const name = standings?.teams.find(team => team.teamId === item.teamId)?.name;
   return `${name ? `Команда «${name}»` : `Команда ${item.teamId}`} · ${taskName(item, standings)}`;
 }
@@ -37,11 +37,22 @@ export function readList(v: unknown, tournament: string, team?: string): AppealS
     || new Set(v.items.map(i => i.appealId)).size !== v.items.length) throw new ApiProtocolError();
   return v.items as AppealSummary[];
 }
-export function readTeamViews(value: unknown, tournament: string, team: string): AppealView[] {
+function readViews(value: unknown, tournament: string): AppealView[] {
   if (!record(value) || value.tournamentId !== tournament || !Array.isArray(value.items)
     || Object.keys(value).some(key => !['tournamentId', 'items'].includes(key))) throw new ApiProtocolError();
   const views = value.items.map(item => readView(item, tournament));
-  if (views.some(view => view.teamId !== team) || new Set(views.map(view => view.appealId)).size !== views.length)
+  if (new Set(views.map(view => view.appealId)).size !== views.length)
+    throw new ApiProtocolError();
+  return views;
+}
+export function readTeamViews(value: unknown, tournament: string, team: string): AppealView[] {
+  const views = readViews(value, tournament);
+  if (views.some(view => view.teamId !== team)) throw new ApiProtocolError();
+  return views;
+}
+export function readInProgress(value: unknown, tournament: string): AppealView[] {
+  const views = readViews(value, tournament);
+  if (views.some(view => !['AcceptedAwaitingRecheck', 'RecheckPending', 'AwaitingSeniorReview', 'AwaitingResultApplication'].includes(view.state)))
     throw new ApiProtocolError();
   return views;
 }

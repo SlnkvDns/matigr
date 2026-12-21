@@ -14,6 +14,11 @@ internal static class WorkEndpoints
         }
         app.MapGet("/api/v1/appeals/me", (HttpContext ctx, IAppealWork work) => Mine(ctx, work, false));
         app.MapGet("/api/v1/appeals/me/views", (HttpContext ctx, IAppealWork work) => Mine(ctx, work, true));
+        app.MapGet("/api/v1/appeals/tournaments/{tournamentId}/in-progress", async (string tournamentId, HttpContext ctx, IAppealWork work) => {
+            var actor = await AppealsIdentity.Verify(ctx, app.Configuration); if (actor is null) return Error(ctx, 401, "Unauthorized");
+            if (!Guid.TryParse(tournamentId, out var t)) return Error(ctx, 400, "InvalidRequest");
+            return Reply(ctx, await work.InProgressAsync(actor, t, ctx.RequestAborted));
+        });
         app.MapGet("/api/v1/appeals/tournaments/{tournamentId}", async (string tournamentId, HttpContext ctx, IAppealWork work) => {
             var actor = await AppealsIdentity.Verify(ctx, app.Configuration); if (actor is null) return Error(ctx, 401, "Unauthorized");
             if (!Guid.TryParse(tournamentId, out var t) || (ctx.Request.Query.ContainsKey("state") && ctx.Request.Query["state"] != "Registered")) return Error(ctx, 400, "InvalidRequest");

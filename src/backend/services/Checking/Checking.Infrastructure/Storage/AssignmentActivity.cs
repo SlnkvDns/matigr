@@ -70,7 +70,8 @@ internal sealed partial class CheckingWork : IAssignmentActivity
                 TransitionType = "Expired", AssignmentId = id, EscalationId = row.EscalationId,
                 FromState = from, ToState = row.State, OccurredAt = now });
             await db.SaveChangesAsync(ct);
-            if (escalate)
+            // Releasing a senior assignment also changes the visible appeal back to SeniorQueued.
+            if (row.Kind == CheckKind.Appeal)
             {
                 var source = await db.SolutionReferences.SingleAsync(s => s.SolutionId == row.SolutionId, ct);
                 TransitionFact(row, source, a, now, Id(Guid.NewGuid()));

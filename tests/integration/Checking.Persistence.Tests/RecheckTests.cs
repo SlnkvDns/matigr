@@ -11,6 +11,45 @@ namespace Checking.Persistence.Tests;
 public partial class StorageTests
 {
     [Fact]
+    public async Task Both_selected_and_senior_expiry_publish_the_return_to_the_same_senior_queue()
+    {
+        var request = await RecheckSeed();
+        var senior = Guid.NewGuid();
+        await SeedScope(senior, request.TournamentId, ReviewerRole.Senior);
+        await using var db = fixture.Open();
+        await Rechecks(db).HandleAsync(request, Guid.NewGuid(), "claim");
+        var work = Work(db);
+        var first = (await work.MyAssignmentAsync(Actor(request.RequestedReviewerId, request.TournamentId), default))!;
+        async Task Expire(string id)
+        {
+            var assignment = await db.Assignments.SingleAsync(x => x.AssignmentId == Guid.Parse(id));
+            assignment.LastActivityAt = DateTimeOffset.UtcNow.AddMinutes(-7);
+            await db.SaveChangesAsync();
+            await work.ExpireAsync(default);
+        }
+        await Expire(first.AssignmentId);
+        var actor = Actor(senior, request.TournamentId);
+        var next = (await work.TakeNextAsync(actor, request.TournamentId, "senior", "take", "trace", default)).Assignment!;
+        await Expire(next.AssignmentId);
+        Assert.Null(await work.MyAssignmentAsync(actor, default));
+        var row = await db.Checks.SingleAsync(x => x.AppealId == request.AppealId);
+        Assert.Equal(CheckState.SeniorQueued, row.State);
+        var messages = await db.Outbox.Where(x => x.CorrelationId == request.AppealId &&
+            x.RoutingKey == "checking.recheck-escalated.v1").ToListAsync();
+        Assert.Equal(2, messages.Count);
+        foreach (var message in messages)
+        {
+            using var json = JsonDocument.Parse(message.Envelope);
+            var payload = json.RootElement.GetProperty("payload");
+            Assert.Equal(row.EscalationId, payload.GetProperty("escalationId").GetGuid());
+            Assert.Equal(request.RequestedReviewerId, payload.GetProperty("selectedReviewerId").GetGuid());
+            var expected = json.RootElement.GetProperty("aggregateVersion").GetString() == "2" ? first : next;
+            Assert.Equal(expected.AssignmentId, payload.GetProperty("releasedAssignmentId").GetString());
+            Assert.Equal(expected.ReviewerId, payload.GetProperty("releasedReviewerId").GetString());
+        }
+    }
+
+    [Fact]
     public async Task Concurrent_ordinary_claim_and_personal_recheck_have_exactly_one_active_assignment()
     {
         var request = await RecheckSeed(); await Seed(request.TournamentId);

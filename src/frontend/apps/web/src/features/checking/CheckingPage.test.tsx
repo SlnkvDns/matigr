@@ -167,7 +167,7 @@ it('lets a senior review both queues and keeps the open paper until the verdict'
     }
     if (url.includes('/queues?')) {
       const queue = new URL(url, location.href).searchParams.get('queue');
-      return jsonResponse({ items: [{ checkId: queue, taskId: '1', teamId: queue + '-team' }] });
+      return jsonResponse({ items: [{ checkId: queue, taskId: '1', teamId: queue + '-team', kind: queue === 'senior' ? 'Appeal' : 'Initial' }] });
     }
     if (url.endsWith('/material')) return textResponse('Бланк ' + assigned);
     return jsonResponse({});
@@ -177,7 +177,7 @@ it('lets a senior review both queues and keeps the open paper until the verdict'
     ...user, profile: { ...user.profile, roles: ['Senior'] },
   }) }}><Login /><PrivateSessionBoundary><CheckingPage /></PrivateSessionBoundary></SessionProvider>);
   fireEvent.click(screen.getByText('Войти'));
-  await screen.findByText(/senior-team/);
+  expect(await screen.findByText(/senior-team/)).toHaveTextContent('Апелляция · Задача 1');
   fireEvent.click(screen.getByRole('button', { name: 'Общая очередь' }));
   await screen.findByText(/general-team/);
   expect(screen.queryByText(/senior-team/)).toBeNull();

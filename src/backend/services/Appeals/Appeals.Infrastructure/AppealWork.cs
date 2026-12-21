@@ -60,6 +60,17 @@ internal sealed class AppealWork(AppealsDbContext db) : IAppealWork
         catch (Exception error) when (error is FormatException or JsonException) { }
         throw new AppealOperationException(400, "InvalidRequest");
     }
+    public async Task<AppealReply> InProgressAsync(AppealActor actor, Guid tournament, CancellationToken ct)
+    {
+        if (!Jury(actor, tournament)) throw new AppealOperationException(403, "Forbidden");
+        var rows = await db.Appeals.AsNoTracking()
+            .Where(x => x.TournamentId == tournament && (x.State == "AcceptedAwaitingRecheck"
+                || x.State == "RecheckPending" || x.State == "AwaitingSeniorReview" || x.State == "AwaitingResultApplication"))
+            .OrderBy(x => x.SubmittedAt).ThenBy(x => x.AppealId).ToListAsync(ct);
+        var items = rows.Select(row => AppealStorage.ViewFields(AppealStorage.Read(row)));
+        return new(200, JsonSerializer.Serialize(new { tournamentId = tournament.ToString("D"), items }, AppealStorage.Json));
+    }
+
     public async Task<AppealReply> GetAsync(AppealActor actor, Guid appeal, CancellationToken ct)
     {
         var row = await db.Appeals.AsNoTracking().SingleOrDefaultAsync(x => x.AppealId == appeal, ct);

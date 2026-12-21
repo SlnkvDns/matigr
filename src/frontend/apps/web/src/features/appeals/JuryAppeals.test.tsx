@@ -25,13 +25,14 @@ it('senior queue and assignment never restore Registered choice or the released 
   await screen.findByText('Перепроверка назначена старшему жюри');
   expect(screen.queryByText('Открыть перепроверку')).toBeNull();
 });
-function setup(fetcher: typeof fetch) {
-  vi.stubGlobal('fetch', fetcher);
+function setup(fetcher: typeof fetch, active: () => Response | Promise<Response> = () => jsonResponse({ tournamentId: 't', items: [] }), senior = false) {
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+    url.endsWith('/in-progress') ? active() : fetcher(url, init));
   function Main() {
     const { session, snapshot } = useSession(); useEffect(() => { void session.select('jury'); }, [session]);
     return <><button onClick={() => session.signOut()}>Logout</button>{snapshot.profile && <PrivateSessionBoundary><JuryAppeals tournament="t" standings={standings} /></PrivateSessionBoundary>}</>;
   }
-  return render(<SessionProvider provider={{ choices: [], select: async () => ({ ...credential('jury'), profile: { ...credential('jury').profile, tournamentIds: ['t'] } }) }}>
+  return render(<SessionProvider provider={{ choices: [], select: async () => ({ ...credential('jury'), profile: { ...credential('jury').profile, roles: senior ? ['Senior'] : ['Jury'], tournamentIds: ['t'] } }) }}>
     <MemoryRouter><Main /></MemoryRouter></SessionProvider>);
 }
 it('queue read never claims; 202 stays pending until server detail and exact own Checking assignment confirm it', async () => {
@@ -75,4 +76,48 @@ it('uncertain manual claim retries the original key and If-Match without selecti
   fireEvent.click(await screen.findByText('Повторить запрос')); await screen.findByText(/когда назначение подтвердится/);
   expect(posts).toHaveLength(2); expect(new Headers(posts[0]!.headers).get('Idempotency-Key')).toBe(new Headers(posts[1]!.headers).get('Idempotency-Key'));
   expect(new Headers(posts[1]!.headers).get('If-Match')).toBe('"1"');
+});
+
+it.each([true, false])('restores a confirmed personal recheck on return without another claim (senior=%s)', async senior => {
+  const fetcher = vi.fn(async (url: RequestInfo | URL) => String(url).endsWith('/me/assignment')
+    ? jsonResponse({ reviewerId: 'subject-jury', check: { tournamentId: 't', teamId: 'team', taskId: 'task',
+        checkId: 'check', state: 'Assigned', kind: 'Appeal' } })
+    : jsonResponse({ tournamentId: 't', items: [] }));
+  setup(fetcher, () => jsonResponse({ tournamentId: 't', items: [{ ...detail('RecheckPending', '3'), checkId: 'check' }] }), senior);
+  expect(await screen.findByRole('link', { name: 'Открыть перепроверку' })).toHaveAttribute('href', '/checking');
+  expect(screen.getAllByText('Команда «Альфа» · Задача 2')).toHaveLength(1);
+  expect(screen.getByText('Перепроверка назначена вам.')).toBeVisible();
+  expect(screen.queryByText('Взять на перепроверку')).toBeNull();
+  expect(fetcher.mock.calls.every(([url]) => !String(url).endsWith('/claim'))).toBe(true);
+  fireEvent.click(screen.getByText('Logout'));
+  expect(screen.queryByText('Открыть перепроверку')).toBeNull();
+});
+
+it('shows another reviewer’s pending appeal without exposing a claim or a link to their work', async () => {
+  setup(async url => String(url).endsWith('/me/assignment') ? new Response(null, { status: 204 })
+    : jsonResponse({ tournamentId: 't', items: [] }),
+    () => jsonResponse({ tournamentId: 't', items: [{ ...detail('RecheckPending', '3'), checkId: 'check' }] }));
+  expect(await screen.findByText('На перепроверке')).toBeVisible();
+  expect(screen.queryByText('Открыть перепроверку')).toBeNull();
+  expect(screen.queryByText('Взять на перепроверку')).toBeNull();
+});
+
+it('does not interrupt a slow refresh and shows expired work in the senior queue', async () => {
+  vi.useFakeTimers();
+  try {
+    const slow = deferred<Response>();
+    const active = vi.fn(() => slow.promise);
+    await act(async () => {
+      setup(async url => String(url).endsWith('/me/assignment') ? new Response(null, { status: 204 })
+        : jsonResponse({ tournamentId: 't', items: [] }), active, true);
+    });
+    await act(async () => { await vi.advanceTimersByTimeAsync(6000); window.dispatchEvent(new Event('focus')); });
+    expect(active).toHaveBeenCalledTimes(1);
+    await act(async () => slow.resolve(jsonResponse({ tournamentId: 't', items: [{
+      ...detail('AwaitingSeniorReview', '4'), checkId: 'check', reviewState: 'SeniorQueued',
+    }] })));
+    expect(screen.getByText('Перепроверка в очереди старшего жюри')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'К очереди старшего жюри' })).toHaveAttribute('href', '/checking');
+    expect(screen.queryByText('Открыть перепроверку')).toBeNull();
+  } finally { vi.useRealTimers(); }
 });

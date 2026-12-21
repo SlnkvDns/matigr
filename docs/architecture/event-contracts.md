@@ -100,6 +100,8 @@ Appeals проверяет requestId, основание, selectedReviewerId и 
 
 Отказ, снятие token/занятости, очередь старшего и outbox — одна транзакция Checking. Check/Appeal/исходный requestId не меняются, комментарий к отказу не требуется. Старший берёт работу позже, с общим лимитом; RecheckAssigned сообщает новый Assignment. Это не ReviewerBusy: тот не создаёт Check, а здесь существующий передан старшему и не возвращается к обычному ручному выбору. Для первичного Check E19/E20 остаются локальными; интеграция требуется для состояния Appeal.
 
+При истечении назначения старшего по апелляции Checking повторно публикует RecheckEscalated с новой версией проверки и прежним escalationId. Поля releasedReviewerId и releasedAssignmentId указывают на истёкшее назначение. Исходный selectedReviewerId сохраняется. Appeals сверяет снятое назначение с предыдущей версией, если она получена. Более ранний RecheckAssigned не может восстановить снятое назначение.
+
 ### 4.4. RecheckRequestRejected
 
 Поля: `recheckRequestId`, `appealId`, `requestedReviewerId`, `solutionId`, `resultId`, `expectedResultVersion`, `reasonCode`, `rejectedAt`. Предлагаемые категории: ReviewerBusy (персональное назначение не состоялось, Check не создан), неизвестный материал, несовпадение связей или вида базовой проверки, противоречивый повтор. Финальный набор кодов/их схема ещё черновые.

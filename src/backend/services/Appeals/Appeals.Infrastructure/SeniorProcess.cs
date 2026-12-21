@@ -10,9 +10,15 @@ internal sealed partial class AppealProcess
         var b = before.Basis; var selected = before.Attempt!; var version = Version(envelope, "aggregateVersion");
         if (Id(p, "resultId") != b.ResultId || Version(p, "expectedResultVersion") != b.ResultVersion || Id(p, "tournamentId") != b.TournamentId
             || Id(p, "teamId") != b.TeamId || Id(p, "taskId") != b.TaskId || Id(p, "selectedReviewerId") != selected.ReviewerId
-            || Id(p, "releasedReviewerId") != selected.ReviewerId) throw new InvalidMessageException("EscalationCorrelationConflict");
-        if (before.Progress is { } known && version > known.CheckVersion && known.EscalationId is null
-            && known.AssignmentId is { } assignment && Id(p, "releasedAssignmentId") != assignment) throw new InvalidMessageException("ReleasedAssignmentConflict");
+            || version < 2) throw new InvalidMessageException("EscalationCorrelationConflict");
+        // A selected recheck starts assigned at v1. Each return to the senior queue
+        // follows an assignment. A delayed event can skip intervening assignments.
+        var released = Id(p, "releasedReviewerId");
+        var assignment = Id(p, "releasedAssignmentId");
+        if (version < 4 && released != selected.ReviewerId) throw new InvalidMessageException("EscalationCorrelationConflict");
+        if (before.Progress is { } known && version - 1 == known.CheckVersion
+            && (known.AssignmentId != assignment || known.ReviewerId != released))
+            throw new InvalidMessageException("ReleasedAssignmentConflict");
         return before.Observe(new(selected.RequestId, Id(p, "checkId"), selected.ReviewerId, version, null, null, Id(p, "escalationId")), AppealState.AwaitingSeniorReview);
     }
 }

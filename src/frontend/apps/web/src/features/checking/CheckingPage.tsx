@@ -181,8 +181,9 @@ export function CheckingPage() {
           <div className="review-line"><h2>{standings?.tasks.find(task => task.taskId === current.check.taskId)?.name ?? `Задача ${current.check.taskId}`}</h2>
           <p>Команда: {standings?.teams.find(team => team.teamId === current.check.teamId)?.name ?? current.check.teamId}</p></div>
           <TaskDetails task={task} collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)}
-            status={current.check.state === 'SeniorAssigned' ? 'Назначена вам из очереди старшего жюри'
-              : current.check.kind === 'Appeal' ? 'Ваша перепроверка по апелляции' : senior ? 'Назначена вам из общей очереди' : 'Назначена вам'}/>
+            status={current.check.kind === 'Appeal' ? 'Ваша перепроверка по апелляции'
+              : current.check.state === 'SeniorAssigned' ? 'Назначена вам из очереди старшего жюри'
+              : senior ? 'Назначена вам из общей очереди' : 'Назначена вам'}/>
           {loaded && <div className="checking-solution">
             <h3>{example ? 'Учебный пример решения' : 'Решение команды'}</h3>
             {material === undefined && <p role="status">Загружаем решение…</p>}
@@ -210,6 +211,7 @@ export function CheckingPage() {
         </div>
         <p>После пяти минут бездействия появится напоминание. Если за минуту не ответить, работа вернётся в очередь.</p>
         <ul key={pageCursor} className="queue-list">{page?.items.map(item => <li key={item.checkId}>
+          {item.kind === 'Appeal' && <strong>Апелляция · </strong>}
           {standings?.tasks.find(task => task.taskId === item.taskId)?.name ?? `Задача ${item.taskId}`} · {standings?.teams.find(team => team.teamId === item.teamId)?.name ?? item.teamId}
         </li>)}</ul>
         {page?.items.length === 0 && <p>Очередь пуста.</p>}

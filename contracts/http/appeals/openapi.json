@@ -239,6 +239,23 @@
         }
       }
     },
+    "/api/v1/appeals/tournaments/{tournamentId}/in-progress": {
+      "get": {
+        "operationId": "getAppealsInProgress",
+        "tags": ["Appeals"],
+        "description": "Read-only view of pending, assigned, escalated and publishing appeals. Checking confirms the current assignment separately.",
+        "x-permission": "Jury or Senior in tournament scope",
+        "security": [{ "UserBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/TournamentId" }],
+        "responses": {
+          "200": { "description": "Appeals in progress", "headers": { "Cache-Control": { "$ref": "#/components/headers/PrivateCache" } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AppealViews" } } } },
+          "400": { "$ref": "#/components/responses/InvalidRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "503": { "$ref": "#/components/responses/Unavailable" }
+        }
+      }
+    },
     "/api/v1/appeals/tournaments/{tournamentId}": {
       "get": {
         "operationId": "getRegisteredAppeals",

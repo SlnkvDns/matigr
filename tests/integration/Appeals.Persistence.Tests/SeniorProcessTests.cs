@@ -19,6 +19,37 @@ public partial class StorageTests
                 releasedAssignmentId = p.GetProperty("assignmentId").GetGuid(), escalationId = escalation, escalatedAt = DateTime.UtcNow } });
     }
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Senior_timeout_clears_the_assignment_even_when_assignment_event_arrives_late(bool late)
+    {
+        var row = await ClaimedAppeal();
+        var selected = Assigned(row, Guid.NewGuid());
+        var escalation = Guid.NewGuid();
+        var senior = Guid.NewGuid();
+        var assignment = Guid.NewGuid();
+        var assigned = JsonNode.Parse(selected.GetRawText())!;
+        assigned["messageId"] = Guid.NewGuid(); assigned["aggregateVersion"] = "3";
+        assigned["payload"]!["reviewerId"] = senior; assigned["payload"]!["assignmentId"] = assignment;
+        assigned["payload"]!["assignmentKind"] = "SeniorEscalation"; assigned["payload"]!["escalationId"] = escalation;
+        var release = Escalated(row, selected, escalation);
+        var expired = JsonNode.Parse(release.GetRawText())!;
+        expired["messageId"] = Guid.NewGuid(); expired["aggregateVersion"] = "4";
+        expired["payload"]!["releasedReviewerId"] = senior; expired["payload"]!["releasedAssignmentId"] = assignment;
+        await using var db = fixture.Open();
+        var process = new AppealProcess(db);
+        await process.HandleAsync(selected, default);
+        await process.HandleAsync(release, default);
+        if (!late) await process.HandleAsync(JsonSerializer.SerializeToElement(assigned), default);
+        await process.HandleAsync(JsonSerializer.SerializeToElement(expired), default);
+        if (late) await process.HandleAsync(JsonSerializer.SerializeToElement(assigned), default);
+        var saved = AppealStorage.Read(await db.Appeals.AsNoTracking().SingleAsync(x => x.AppealId == row.AppealId));
+        Assert.Equal(4, saved.Progress!.CheckVersion);
+        Assert.Null(saved.Progress.AssignmentId);
+        Assert.Equal("SeniorQueued", AppealStorage.ViewFields(saved)["reviewState"]);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Senior_receipt_is_sufficient_before_escalation_or_after_senior_progress_without_changing_selected(bool early)
